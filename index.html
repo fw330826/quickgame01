@@ -8,17 +8,20 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent;
       user-select: none; -webkit-user-select: none; }
   html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none;
-      background: #1e1e2e; color: #fff;
+      background: linear-gradient(#14251b, #0b140f); color: #fff;
       font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  #info { font-size: 18px; margin: 8px; }
+  #info { font-size: 18px; margin: 8px; letter-spacing: 1px; }
+  #info span { color: #ffeb3b; font-weight: bold; }
   canvas { width: min(92vw, 60vh); height: min(92vw, 60vh);
-      background: #111; border: 3px solid #4caf50; border-radius: 8px; }
+      border: 4px solid #3e7c3a; border-radius: 12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
   #pad { display: grid; grid-template-columns: repeat(3, 64px);
       grid-template-rows: repeat(2, 56px); gap: 8px; margin-top: 14px; }
-  #pad button { border: none; border-radius: 12px; background: #333; color: #fff; font-size: 22px; }
-  #pad button:active { background: #4caf50; }
-  #tip { color: #888; font-size: 13px; margin-top: 8px; }
+  #pad button { border: none; border-radius: 14px; color: #fff; font-size: 22px;
+      background: linear-gradient(#3a4a3f, #26322a); box-shadow: 0 3px 0 #111; }
+  #pad button:active { background: #4caf50; transform: translateY(2px); box-shadow: none; }
+  #tip { color: #7a8a7f; font-size: 13px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -39,32 +42,58 @@
 <script>
 const $ = id => document.getElementById(id);
 const canvas = $('game'), ctx = canvas.getContext('2d');
-const SIZE = 20, COUNT = canvas.width / SIZE;
+const W = 400, SIZE = 20, COUNT = W / SIZE;
+const R = SIZE * 0.42;                       // 蛇身最粗处半径
 const DIRS = { up: {x:0,y:-1}, down: {x:0,y:1}, left: {x:-1,y:0}, right: {x:1,y:0} };
 
-let snake, dir, nextDir, food, score, speed, timer;
-let state = 'ready';   // ready 未开始 | playing 进行中 | paused 暂停 | over 结束
+// ===== 高清屏适配（手机上画面不模糊）=====
+const dpr = window.devicePixelRatio || 1;
+canvas.width = canvas.height = W * dpr;
+ctx.scale(dpr, dpr);
+
+// ===== 预先画好草地背景（只画一次，提升性能）=====
+const bg = document.createElement('canvas');
+bg.width = bg.height = W * dpr;
+const bctx = bg.getContext('2d');
+bctx.scale(dpr, dpr);
+for (let y = 0; y < COUNT; y++)
+  for (let x = 0; x < COUNT; x++) {
+    bctx.fillStyle = (x + y) % 2 ? '#1f3d2b' : '#24472f';
+    bctx.fillRect(x * SIZE, y * SIZE, SIZE, SIZE);
+  }
+const vg = bctx.createRadialGradient(W/2, W/2, W*0.3, W/2, W/2, W*0.75);
+vg.addColorStop(0, 'rgba(0,0,0,0)');
+vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+bctx.fillStyle = vg;
+bctx.fillRect(0, 0, W, W);
+
+// ===== 游戏状态 =====
+let snake, prev, grew, dir, nextDir, food, score, speed;
+let state = 'ready';            // ready | playing | paused | over
+let acc = 0;                    // 距上一步经过的时间，用于平滑插值
+let lastTime = performance.now();
+let headAngle = 0;              // 蛇头朝向（平滑旋转）
+let particles = [];
 let best = Number(localStorage.getItem('snakeBest')) || 0;
 $('best').textContent = best;
 
+const copy = arr => arr.map(p => ({ x: p.x, y: p.y }));
+const center = p => ({ x: (p.x + 0.5) * SIZE, y: (p.y + 0.5) * SIZE });
+const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+
 function reset() {
-  snake = [{x:10,y:10}, {x:9,y:10}, {x:8,y:10}];
+  snake = [{x:10,y:10}, {x:9,y:10}, {x:8,y:10}, {x:7,y:10}];
+  prev = copy(snake);
+  grew = true;
   dir = nextDir = DIRS.right;
-  score = 0; speed = 150;
+  headAngle = 0;
+  score = 0; speed = 160; acc = 0;
+  particles = [];
   $('score').textContent = 0;
   placeFood();
 }
 
-function start() { reset(); state = 'playing'; loop(); }
-
-function loop() {
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    if (state === 'playing') update();
-    draw();
-    if (state !== 'over') loop();
-  }, speed);
-}
+function start() { reset(); state = 'playing'; }
 
 function placeFood() {
   do {
@@ -72,6 +101,7 @@ function placeFood() {
   } while (snake.some(s => s.x === food.x && s.y === food.y));
 }
 
+// ===== 逻辑更新（每走一格执行一次）=====
 function update() {
   dir = nextDir;
   const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
@@ -80,6 +110,7 @@ function update() {
 
   if (hitWall || hitSelf) {
     state = 'over';
+    prev = copy(snake); grew = true; acc = 0;
     if (score > best) {
       best = score;
       localStorage.setItem('snakeBest', best);
@@ -88,29 +119,257 @@ function update() {
     return;
   }
 
+  prev = copy(snake);           // 记录移动前的位置，用于插值动画
   snake.unshift(head);
+
   if (head.x === food.x && head.y === food.y) {
+    grew = true;
     score += 10;
-    speed = Math.max(60, speed - 5);
+    speed = Math.max(70, speed - 4);
     $('score').textContent = score;
+    burst(food);
     placeFood();
   } else {
     snake.pop();
+    grew = false;
   }
 }
 
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+// ===== 主循环：逻辑按格子走，画面每帧刷新 =====
+function frame(now) {
+  const dt = Math.min(50, now - lastTime);
+  lastTime = now;
 
-  ctx.fillStyle = '#ff5252';
+  if (state === 'playing') {
+    acc += dt;
+    while (acc >= speed && state === 'playing') {
+      acc -= speed;
+      update();
+    }
+  }
+  const t = Math.min(1, acc / speed);   // 0~1：这一步走了多少
+
+  // 蛇头朝向平滑旋转
+  let diff = Math.atan2(dir.y, dir.x) - headAngle;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  headAngle += diff * Math.min(1, dt / 70);
+
+  updateParticles(dt);
+  draw(t, now);
+  requestAnimationFrame(frame);
+}
+
+// ===== 计算此刻蛇身经过的折线（像素坐标）=====
+function bodyPath(t) {
+  const pts = [lerp(center(prev[0]), center(snake[0]), t)];   // 蛇头向前滑
+  for (let i = 0; i < prev.length - 1; i++) pts.push(center(prev[i]));
+  const tail = center(prev[prev.length - 1]);
+  // 刚吃到食物时尾巴不动，蛇就自然变长了
+  pts.push(grew ? tail : lerp(tail, center(prev[prev.length - 2]), t));
+  return pts;
+}
+
+// 沿折线每隔 step 像素取一个点，用来画圆串成蛇身
+function sample(pts, step) {
+  const out = [pts[0]];
+  let carry = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len === 0) continue;
+    let d = step - carry;
+    while (d <= len) {
+      out.push(lerp(a, b, d / len));
+      d += step;
+    }
+    carry = len - (d - step);
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+function circlePath(c, x, y, r) {
+  c.moveTo(x + r, y);
+  c.arc(x, y, r, 0, Math.PI * 2);
+}
+
+// ===== 画蛇 =====
+function drawSnake(now) {
+  const s = sample(bodyPath(drawSnake.t), 3);
+  const n = s.length;
+  // 前半段粗，后半段逐渐变细
+  const rad = i => {
+    const k = i / (n - 1 || 1);
+    return k < 0.55 ? R : R * (1 - (k - 0.55) / 0.45 * 0.65);
+  };
+
+  // 1. 描边 + 阴影（合成一个路径一次性填充，阴影不会叠加变黑）
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = '#1b5e20';
   ctx.beginPath();
-  ctx.arc(food.x*SIZE + SIZE/2, food.y*SIZE + SIZE/2, SIZE/2 - 2, 0, Math.PI*2);
+  for (let i = 0; i < n; i++) circlePath(ctx, s[i].x, s[i].y, rad(i) + 1.5);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. 身体条纹（从尾到头画，形成鳞片般的花纹）
+  for (let i = n - 1; i >= 0; i--) {
+    ctx.fillStyle = Math.floor(i / 4) % 2 ? '#43a047' : '#66bb6a';
+    ctx.beginPath();
+    circlePath(ctx, s[i].x, s[i].y, rad(i));
+    ctx.fill();
+  }
+
+  // 3. 背部高光，营造立体感
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const r = rad(i);
+    circlePath(ctx, s[i].x - r * 0.25, s[i].y - r * 0.3, r * 0.35);
+  }
   ctx.fill();
 
-  snake.forEach((s, i) => {
-    ctx.fillStyle = i === 0 ? '#8bc34a' : '#4caf50';
-    ctx.fillRect(s.x*SIZE + 1, s.y*SIZE + 1, SIZE - 2, SIZE - 2);
+  // 4. 蛇头
+  const h = s[0];
+  ctx.save();
+  ctx.translate(h.x, h.y);
+  ctx.rotate(headAngle);
+
+  // 吐信子（每 1.6 秒吐一次）
+  if (state !== 'over' && now % 1600 < 350) {
+    ctx.strokeStyle = '#e53935';
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(R * 0.9, 0);
+    ctx.lineTo(R * 1.8, 0);
+    ctx.lineTo(R * 2.1, -R * 0.3);
+    ctx.moveTo(R * 1.8, 0);
+    ctx.lineTo(R * 2.1, R * 0.3);
+    ctx.stroke();
+  }
+
+  // 头部轮廓
+  ctx.fillStyle = '#1b5e20';
+  ctx.beginPath();
+  ctx.ellipse(R * 0.15, 0, R * 1.15 + 1.5, R + 1.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const hg = ctx.createRadialGradient(R * 0.2, -R * 0.3, 1, 0, 0, R * 1.2);
+  hg.addColorStop(0, '#8bd88d');
+  hg.addColorStop(1, '#4caf50');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.ellipse(R * 0.15, 0, R * 1.15, R, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 眼睛
+  for (const side of [-1, 1]) {
+    const ex = R * 0.45, ey = side * R * 0.5;
+    if (state === 'over') {             // 死亡时眼睛变成 ✕
+      const e = R * 0.25;
+      ctx.strokeStyle = '#111';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ex - e, ey - e); ctx.lineTo(ex + e, ey + e);
+      ctx.moveTo(ex + e, ey - e); ctx.lineTo(ex - e, ey + e);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ex, ey, R * 0.32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(ex + R * 0.1, ey, R * 0.17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(ex + R * 0.15, ey - R * 0.07, R * 0.06, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// ===== 画苹果 =====
+function drawFood(now) {
+  const c = center(food);
+  const r = SIZE * 0.4 * (1 + Math.sin(now / 200) * 0.08);   // 呼吸缩放
+  ctx.save();
+  ctx.translate(c.x, c.y);
+
+  ctx.shadowColor = 'rgba(255,82,82,0.9)';
+  ctx.shadowBlur = 15;
+  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+  g.addColorStop(0, '#ff8a80');
+  g.addColorStop(1, '#c62828');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // 果柄
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, -r * 0.7);
+  ctx.quadraticCurveTo(r * 0.05, -r * 1.15, r * 0.25, -r * 1.3);
+  ctx.stroke();
+
+  // 叶子
+  ctx.fillStyle = '#7cb342';
+  ctx.beginPath();
+  ctx.ellipse(r * 0.5, -r * 1.05, r * 0.42, r * 0.18, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ===== 粒子特效 =====
+function burst(p) {
+  const c = center(p);
+  const colors = ['#ff5252', '#ffeb3b', '#ffffff', '#ff8a80'];
+  for (let i = 0; i < 18; i++) {
+    const a = Math.random() * Math.PI * 2, v = 0.05 + Math.random() * 0.15;
+    particles.push({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+      life: 1, color: colors[i % colors.length] });
+  }
+  particles.push({ x: c.x, y: c.y - 10, vx: 0, vy: -0.04, life: 1, text: '+10' });
+}
+
+function updateParticles(dt) {
+  particles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt / (p.text ? 800 : 500);
   });
+  particles = particles.filter(p => p.life > 0);
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    if (p.text) {
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.text, p.x, p.y);
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3 * p.life + 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  ctx.globalAlpha = 1;
+}
+
+// ===== 绘制整帧 =====
+function draw(t, now) {
+  ctx.drawImage(bg, 0, 0, W, W);
+  drawFood(now);
+  drawSnake.t = t;
+  drawSnake(now);
+  drawParticles();
 
   if (state !== 'playing') {
     const text = {
@@ -118,37 +377,36 @@ function draw() {
       paused: ['暂停中', '点击屏幕继续'],
       over:   ['游戏结束', `得分 ${score}，点击重新开始`],
     }[state];
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(0, 0, W, W);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(text[0], 200, 190);
+    ctx.font = 'bold 36px sans-serif';
+    ctx.fillText(text[0], W / 2, W / 2 - 10);
     ctx.font = '18px sans-serif';
-    ctx.fillText(text[1], 200, 230);
+    ctx.fillStyle = '#c8e6c9';
+    ctx.fillText(text[1], W / 2, W / 2 + 28);
   }
 }
 
-// 转向（不允许直接掉头）
+// ===== 操作控制 =====
 function turn(d) {
   if (state !== 'playing') return;
   if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
 }
 
-// 开始 / 暂停 / 继续 / 重来
 function toggle() {
   if (state === 'ready' || state === 'over') start();
-  else if (state === 'playing') { state = 'paused'; draw(); }
+  else if (state === 'playing') state = 'paused';
   else state = 'playing';
 }
 
-// 触屏滑动和点击（同时兼容鼠标）
 let sx = 0, sy = 0;
 document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
 document.addEventListener('pointerup', e => {
   if (e.target.closest('button')) return;
   const dx = e.clientX - sx, dy = e.clientY - sy;
-  if (Math.abs(dx) < 30 && Math.abs(dy) < 30) {   // 视为点击
+  if (Math.abs(dx) < 30 && Math.abs(dy) < 30) {
     if (state !== 'playing') toggle();
     return;
   }
@@ -156,12 +414,10 @@ document.addEventListener('pointerup', e => {
   else turn(dy > 0 ? DIRS.down : DIRS.up);
 });
 
-// 屏幕按钮
 document.querySelectorAll('[data-d]').forEach(b =>
   b.addEventListener('pointerdown', () => turn(DIRS[b.dataset.d])));
 $('pause').addEventListener('pointerdown', toggle);
 
-// 电脑键盘
 document.addEventListener('keydown', e => {
   const map = { ArrowUp:'up', w:'up', ArrowDown:'down', s:'down',
                 ArrowLeft:'left', a:'left', ArrowRight:'right', d:'right' };
@@ -171,7 +427,7 @@ document.addEventListener('keydown', e => {
 });
 
 reset();
-draw();
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
