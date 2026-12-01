@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>水火草塔防</title>
+<title>水火草塔防 v1.3</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   body { margin: 0; min-height: 100vh; background: #1b2a22; color: #eee;
@@ -15,6 +15,7 @@
   #panel { width: 270px; display: flex; flex-direction: column; gap: 10px; }
   .box { background: #22352b; border-radius: 10px; padding: 10px; }
   .title { font-weight: bold; margin-bottom: 6px; color: #ffd54f; font-size: 15px; }
+  .ver { font-size: 12px; color: #81c784; text-align: right; }
   .stat { display: flex; justify-content: space-between; padding: 2px 0; }
   .stat b { color: #ffd54f; }
   .line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; font-weight: bold; }
@@ -36,6 +37,10 @@
 <canvas id="map"></canvas>
 
 <div id="panel">
+  <div class="box">
+    <div class="title">水火草塔防</div>
+    <div class="ver" id="ver"></div>
+  </div>
   <div class="box">
     <div class="stat">生命 <b id="life"></b></div>
     <div class="stat">波次 <b id="wave"></b></div>
@@ -73,6 +78,9 @@ window.addEventListener('error', function (e) {
 </script>
 
 <script>
+// ================= 版本 =================
+var VERSION = 'v1.3';
+
 // ================= 可调参数 =================
 var N = 20, CS = 30, SIZE = N * CS;
 var GATE_L = 7, GATE_R = 12;               // 刷怪口/终点球门列（含），6 格宽
@@ -86,6 +94,9 @@ var SPLASH_RATIO = 0.5, BOUNCE_RATIO = 0.5;
 var MULTI_TARGETS = 3;                     // 草塔同时攻击目标数
 var ENTER_TIME = 2;                        // 一波怪物需在该秒数内全部进场
 var MIN_SPAWN_GAP = 0.6;                   // 刷怪口内允许出生的最小间距（格）
+var CROWD_W = 0.25;                        // 球门附近同目标怪物的拥挤惩罚（每只）
+var CROWD_ZONE = 6;                        // 球门附近拥挤统计范围（行）
+var SQ2 = Math.SQRT2;
 // 推挤力阶梯：依据本波剩余未进场数量
 var PUSH_STEPS = [
   { min: 120, mul: 2.0 },
@@ -125,7 +136,8 @@ var WAVES = [
   { grass: 60, water: 30, fire: 30 },
   { water: 80, fire: 80, grass: 80 }
 ];
-var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+var DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+var GATE_COUNT = GATE_R - GATE_L + 1;
 
 function mult(t, m) {
   if (BEATS[t] === m) return 1.5;
@@ -173,12 +185,13 @@ function $(id) { return document.getElementById(id); }
 
 // ================= 状态 =================
 var towers, monsters, queue, spawnAcc, waveTotal, wave, running, over, won, life, mode, sel, hover;
-var floats, effects, dist, towerMap;
+var floats, effects, towerMap, fields, layoutVer = 0;
 
 function idx(c, r) { return r * N + c; }
 function inB(c, r) { return c >= 0 && r >= 0 && c < N && r < N; }
 function inGate(c) { return c >= GATE_L && c <= GATE_R; }
 function banned(c, r) { return r < TOP_BAN || r === BOT_ROW; }
+function towerAt(c, r) { return inB(c, r) && !!towerMap[idx(c, r)]; }
 
 function reset() {
   towers = []; monsters = []; queue = []; spawnAcc = 0; waveTotal = 0;
@@ -190,12 +203,18 @@ function reset() {
   updateUI();
 }
 
-// ================= 寻路（从终点反向计算距离）=================
-function rebuildField() {
+// ================= 寻路 =================
+// 八方向移动；斜向不能从两座塔的对角缝隙穿过。
+// 为每个球门格各计算一张距离场，怪物可选择任意一个球门格作为目标。
+function canDiag(c, r, dc, dr) {
+  return !(towerAt(c + dc, r) && towerAt(c, r + dr));
+}
+
+function dijkstraFrom(gc) {
   var INF = 1e9;
-  dist = new Array(N * N).fill(INF);
+  var dist = new Array(N * N).fill(INF);
   var done = new Array(N * N).fill(false);
-  for (var c0 = GATE_L; c0 <= GATE_R; c0++) dist[idx(c0, BOT_ROW)] = 0;
+  dist[idx(gc, BOT_ROW)] = 0;
   while (true) {
     var u = -1, best = INF;
     for (var i = 0; i < N * N; i++) {
@@ -204,17 +223,71 @@ function rebuildField() {
     if (u < 0) break;
     done[u] = true;
     var c = u % N, r = Math.floor(u / N);
-    for (var k = 0; k < DIRS.length; k++) {
-      var nc = c + DIRS[k][0], nr = r + DIRS[k][1];
+    for (var k = 0; k < DIRS8.length; k++) {
+      var dc = DIRS8[k][0], dr = DIRS8[k][1];
+      var nc = c + dc, nr = r + dr;
       if (!inB(nc, nr)) continue;
       var v = idx(nc, nr);
       if (done[v]) continue;
-      var cost = towerMap[v] ? 1000 : 1;
+      if (dc && dr && !canDiag(c, r, dc, dr)) continue;
+      var base = (dc && dr) ? SQ2 : 1;
+      var cost = base + (towerMap[v] ? 1000 : 0);   // 穿塔代价极高，仅在无路可走时才会发生
       if (best + cost < dist[v]) dist[v] = best + cost;
     }
   }
+  return dist;
 }
 
+function rebuildField() {
+  layoutVer++;
+  fields = [];
+  for (var k = 0; k < GATE_COUNT; k++) fields.push(dijkstraFrom(GATE_L + k));
+}
+
+// 两点之间是否没有防御塔阻挡（直线可达）
+function lineClear(x1, y1, x2, y2) {
+  var d = Math.hypot(x2 - x1, y2 - y1);
+  var steps = Math.max(1, Math.ceil(d / 0.2));
+  for (var i = 1; i <= steps; i++) {
+    var t = i / steps;
+    var c = Math.floor(x1 + (x2 - x1) * t), r = Math.floor(y1 + (y2 - y1) * t);
+    if (towerAt(c, r)) return false;
+  }
+  return true;
+}
+
+// 按当前距离场，选择下一步要走的格子（没有更优格子则返回 null）
+function nextStep(m) {
+  var F = fields[m.tgt];
+  var c = Math.floor(m.x), r = Math.floor(m.y);
+  var best = F[idx(c, r)], res = null;
+  for (var k = 0; k < DIRS8.length; k++) {
+    var dc = DIRS8[k][0], dr = DIRS8[k][1];
+    var nc = c + dc, nr = r + dr;
+    if (!inB(nc, nr)) continue;
+    if (dc && dr && !canDiag(c, r, dc, dr)) continue;
+    var v = F[idx(nc, nr)];
+    if (v < best - 1e-9) { best = v; res = [nc, nr]; }
+  }
+  return res;
+}
+
+// 选择球门目标：距离越近越好，同时避开已经拥挤的球门格
+function chooseTarget(m) {
+  var crowd = new Array(GATE_COUNT).fill(0);
+  for (var i = 0; i < monsters.length; i++) {
+    var o = monsters[i];
+    if (!o.dead && o.y > BOT_ROW - CROWD_ZONE) crowd[o.tgt]++;
+  }
+  var c = Math.floor(m.x), r = Math.floor(m.y);
+  var best = Infinity, bk = 0;
+  for (var k = 0; k < GATE_COUNT; k++) {
+    var s = fields[k][idx(c, r)] + CROWD_W * crowd[k];
+    if (s < best) { best = s; bk = k; }
+  }
+  m.tgt = bk;
+  m.tv = layoutVer;
+}
 // ================= 防御塔 =================
 function canBuild(c, r) {
   if (!inB(c, r)) return '超出地图';
@@ -280,8 +353,10 @@ function tryEnter() {
     }
     if (ok) {
       var q = queue.shift(), def = MON_DEF[q.type];
-      monsters.push({ el: q.el, type: q.type, speed: def.speed, hp: def.hp, maxHp: def.hp,
-        x: sx, y: 0.5, dead: false });
+      var m = { el: q.el, type: q.type, speed: def.speed, hp: def.hp, maxHp: def.hp,
+        x: sx, y: 0.5, dead: false, tgt: 0, tv: -1 };
+      chooseTarget(m);
+      monsters.push(m);
       return true;
     }
   }
@@ -289,7 +364,6 @@ function tryEnter() {
 }
 
 // ================= 更新逻辑 =================
-// 进场速率：2 秒内全部进场（在刷怪口有空位的前提下）
 function enterQueue(dt) {
   if (!running || !queue.length) return;
   spawnAcc += dt * (waveTotal / ENTER_TIME);
@@ -299,6 +373,10 @@ function enterQueue(dt) {
   }
 }
 
+// 怪物移动：
+// 1. 直线可达球门目标时直接朝目标走；
+// 2. 直线被塔阻挡时，沿距离场连续前进；
+// 3. 只有在阻挡且塔布局发生变化后，才重新评估球门目标。
 function moveMonsters(dt) {
   for (var i = 0; i < monsters.length; i++) {
     var m = monsters[i];
@@ -310,23 +388,30 @@ function moveMonsters(dt) {
       floats.push({ x: m.x, y: m.y, text: '-1', color: '#ff5252', life: 0.8, max: 0.8 });
       continue;
     }
-    var t = towerMap[idx(c, r)];
-    if (t) {
-      removeTower(t);
+    var tw = towerMap[idx(c, r)];
+    if (tw) {
+      removeTower(tw);
       effects.push({ kind: 'ring', x: (c + .5) * CS, y: (r + .5) * CS, r: CS, color: '#ff8a65', life: .4, max: .4 });
       setMsg('防御塔被怪物破坏！');
     }
-    var bn = null, bd = dist[idx(c, r)];
-    for (var k = 0; k < DIRS.length; k++) {
-      var nc = c + DIRS[k][0], nr = r + DIRS[k][1];
-      if (!inB(nc, nr)) continue;
-      var d0 = dist[idx(nc, nr)];
-      if (d0 < bd) { bd = d0; bn = [nc, nr]; }
+
+    var tx = GATE_L + m.tgt + .5, ty = BOT_ROW + .5;
+    if (!lineClear(m.x, m.y, tx, ty) && m.tv !== layoutVer) {
+      chooseTarget(m);
+      tx = GATE_L + m.tgt + .5;
     }
-    if (!bn) continue;
-    var tx = bn[0] + .5, ty = bn[1] + .5;
-    var dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), step = m.speed * dt;
-    if (d <= step) { m.x = tx; m.y = ty; }
+
+    var gx, gy;
+    if (lineClear(m.x, m.y, tx, ty)) {
+      gx = tx; gy = ty;
+    } else {
+      var nb = nextStep(m);
+      if (!nb) continue;
+      gx = nb[0] + .5; gy = nb[1] + .5;
+    }
+
+    var dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy), step = m.speed * dt;
+    if (d <= step) { m.x = gx; m.y = gy; }
     else { m.x += dx / d * step; m.y += dy / d * step; }
   }
 }
@@ -387,4 +472,309 @@ function attack(dt) {
       hitM(first, d0);
       line(tc, first, color);
       var used = [first];
-      var c
+      var cur = first;
+      for (var k = 0; k < BOUNCE_MAX; k++) {
+        var nxt = null, nd = Infinity;
+        for (var j = 0; j < monsters.length; j++) {
+          var m = monsters[j];
+          if (m.dead || used.indexOf(m) >= 0) continue;
+          var dd = distTo(m, cur.x, cur.y);
+          if (dd <= BOUNCE_R && dd < nd) { nd = dd; nxt = m; }
+        }
+        if (!nxt) break;
+        used.push(nxt);
+        hitM(nxt, d0 * BOUNCE_RATIO);
+        line(cur, nxt, color);
+        cur = nxt;
+      }
+    } else if (t.el === 'fire') {
+      var f1 = list[0];
+      hitM(f1, base * mult(t.el, f1.el));
+      line(tc, f1, color);
+      effects.push({ kind: 'ring', x: f1.x * CS, y: f1.y * CS, r: SPLASH_R * CS, color: color, life: .3, max: .3 });
+      for (var p = 0; p < monsters.length; p++) {
+        var mm = monsters[p];
+        if (mm === f1 || mm.dead) continue;
+        if (distTo(mm, f1.x, f1.y) <= SPLASH_R) hitM(mm, base * SPLASH_RATIO * mult(t.el, mm.el));
+      }
+    } else {
+      var n = Math.min(MULTI_TARGETS, list.length);
+      for (var q = 0; q < n; q++) {
+        hitM(list[q], base * mult(t.el, list[q].el));
+        line(tc, list[q], color);
+      }
+    }
+  }
+}
+
+function update(dt) {
+  if (over) return;
+  enterQueue(dt);
+  moveMonsters(dt);
+  separate();
+  attack(dt);
+  monsters = monsters.filter(function (m) { return !m.dead; });
+
+  if (life <= 0) {
+    over = true; won = false; running = false; queue = [];
+    setMsg('城池失守！坚持到了第 ' + wave + ' 波');
+  } else if (running && !queue.length && !monsters.length) {
+    running = false;
+    if (wave >= TOTAL_WAVES) {
+      over = true; won = true;
+      setMsg('胜利！全部 ' + TOTAL_WAVES + ' 波守住了，剩余生命 ' + life);
+    } else {
+      setMsg('第 ' + wave + ' 波结束，点击“开始”进行第 ' + (wave + 1) + ' 波');
+    }
+  }
+}
+
+function tickFx(dt) {
+  for (var i = 0; i < floats.length; i++) { floats[i].y -= 20 * dt; floats[i].life -= dt; }
+  for (var j = 0; j < effects.length; j++) effects[j].life -= dt;
+  floats = floats.filter(function (f) { return f.life > 0; });
+  effects = effects.filter(function (e) { return e.life > 0; });
+}
+
+// ================= 绘制 =================
+function drawTower(t) {
+  var cx = (t.c + .5) * CS, cy = (t.r + .5) * CS, col = EL_INFO[t.el].color;
+  if (t.ver === 'fast') {
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = '#ffd54f';
+    ctx.fillRect(cx - 12, cy - 12, 24, 24);
+    ctx.fillStyle = col;
+    ctx.fillRect(cx - 9, cy - 9, 18, 18);
+  }
+  ctx.fillStyle = '#111';
+  ctx.font = 'bold 12px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(EL_NAME[t.el], cx, cy + 1);
+}
+
+function drawRange(c, r) {
+  ctx.strokeStyle = 'rgba(255,255,255,.6)';
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.arc((c + .5) * CS, (r + .5) * CS, RANGE * CS, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      var col;
+      if (r === 0 && inGate(c)) col = '#c49a3a';
+      else if (r === BOT_ROW && inGate(c)) col = '#b71c1c';
+      else if (r < TOP_BAN) col = '#2b2b2b';
+      else if (r === BOT_ROW) col = '#3a2a2a';
+      else col = (c + r) % 2 ? '#3d6b37' : '#46794a';
+      ctx.fillStyle = col;
+      ctx.fillRect(c * CS, r * CS, CS, CS);
+      ctx.strokeStyle = 'rgba(0,0,0,.18)';
+      ctx.strokeRect(c * CS + .5, r * CS + .5, CS - 1, CS - 1);
+    }
+  }
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('↓ 刷怪口 ↓', SIZE / 2, CS / 2);
+  ctx.fillText('★ 终点 ★', SIZE / 2, SIZE - CS / 2);
+
+  if (hover && !over) {
+    var ht = towerMap[idx(hover.c, hover.r)];
+    if (ht) {
+      drawRange(hover.c, hover.r);
+    } else if (mode === 'build') {
+      if (canBuild(hover.c, hover.r)) {
+        ctx.fillStyle = 'rgba(255,0,0,.3)';
+        ctx.fillRect(hover.c * CS, hover.r * CS, CS, CS);
+      } else {
+        drawRange(hover.c, hover.r);
+        ctx.globalAlpha = .5;
+        drawTower({ c: hover.c, r: hover.r, el: sel.el, ver: sel.ver });
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (ht && mode === 'demolish') {
+      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
+      ctx.strokeRect(hover.c * CS + 2, hover.r * CS + 2, CS - 4, CS - 4);
+      ctx.lineWidth = 1;
+    }
+  }
+
+  for (var i = 0; i < towers.length; i++) drawTower(towers[i]);
+
+  for (var j = 0; j < monsters.length; j++) {
+    var m = monsters[j];
+    var R = m.type === 'fast' ? 8 : 12;
+    var x = m.x * CS, y = m.y * CS, mc = EL_INFO[m.el].color;
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = mc;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = m.type === 'slow' ? 3 : 2; ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(EL_NAME[m.el], x, y + 1);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x - R, y - R - 7, R * 2, 4);
+    ctx.fillStyle = '#66ff66';
+    ctx.fillRect(x - R, y - R - 7, R * 2 * Math.max(0, m.hp / m.maxHp), 4);
+  }
+
+  for (var k = 0; k < effects.length; k++) {
+    var e = effects[k];
+    ctx.globalAlpha = Math.max(0, e.life / e.max);
+    ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (e.kind === 'line') { ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); }
+    else ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 13px sans-serif';
+  for (var q2 = 0; q2 < floats.length; q2++) {
+    var f = floats[q2];
+    ctx.globalAlpha = Math.max(0, f.life / f.max);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x * CS, f.y * CS);
+  }
+  ctx.globalAlpha = 1;
+
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = won ? '#ffd54f' : '#ff5252';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillText(won ? '胜利！' : '失败', SIZE / 2, SIZE / 2 - 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(won ? '剩余生命：' + life : '坚守到第 ' + wave + ' 波', SIZE / 2, SIZE / 2 + 22);
+  }
+}
+
+// ================= 界面 =================
+function setMsg(s) { $('msg').textContent = s; }
+
+function updateUI() {
+  $('life').textContent = life;
+  $('wave').textContent = wave + ' / ' + TOTAL_WAVES;
+  $('cnt').textContent = towers.length + ' / ' + MAX_TOWERS;
+
+  var title, specWave;
+  if (running) { title = '当前：第 ' + wave + ' 波'; specWave = wave; }
+  else if (wave >= TOTAL_WAVES) { title = '全部波次已完成'; specWave = 0; }
+  else { title = '下一波预告：第 ' + (wave + 1) + ' 波'; specWave = wave + 1; }
+  $('infoTitle').textContent = title;
+
+  var html = '';
+  if (specWave) {
+    var specs = waveSpec(specWave);
+    for (var i = 0; i < specs.length; i++) {
+      var s = specs[i];
+      html += '<div class="line" style="color:' + EL_INFO[s.el].color + '">' +
+        '<span>' + EL_INFO[s.el].icon + ' ' + EL_NAME[s.el] + '　' + s.total + '</span>' +
+        '<span style="font-size:13px">快 ' + s.fast + ' / 慢 ' + s.slow + '</span></div>';
+    }
+  }
+  $('info').innerHTML = html;
+
+  var bs = $('bStart');
+  bs.textContent = running ? '战斗中…' : (wave >= TOTAL_WAVES ? '已完成' : '开始第 ' + (wave + 1) + ' 波');
+  bs.disabled = running || over || wave >= TOTAL_WAVES;
+
+  $('bBuild').classList.toggle('on', mode === 'build');
+  $('bDemo').classList.toggle('on', mode === 'demolish');
+  var tbs = document.querySelectorAll('.tb');
+  for (var j = 0; j < tbs.length; j++) {
+    tbs[j].classList.toggle('on', tbs[j].getAttribute('data-el') === sel.el && tbs[j].getAttribute('data-ver') === sel.ver);
+  }
+}
+
+function initTowerButtons() {
+  var box = $('towers');
+  for (var i = 0; i < ELS.length; i++) {
+    for (var v = 0; v < 2; v++) {
+      (function (el, ver) {
+        var d = TOWER_DEF[ver];
+        var b = document.createElement('button');
+        b.className = 'tb';
+        b.setAttribute('data-el', el);
+        b.setAttribute('data-ver', ver);
+        b.style.background = EL_INFO[el].color;
+        b.innerHTML = EL_NAME[el] + '·' + d.name + '<br><small>' + d.dmg + '伤 / ' + d.interval + 's</small>';
+        b.onclick = function () { sel = { el: el, ver: ver }; mode = 'build'; updateUI(); };
+        box.appendChild(b);
+      })(ELS[i], v === 0 ? 'fast' : 'heavy');
+    }
+  }
+}
+
+// ================= 输入 =================
+function cellOf(e) {
+  var rect = cv.getBoundingClientRect();
+  var x = (e.clientX - rect.left) / rect.width * SIZE;
+  var y = (e.clientY - rect.top) / rect.height * SIZE;
+  var c = Math.floor(x / CS), r = Math.floor(y / CS);
+  return inB(c, r) ? { c: c, r: r } : null;
+}
+cv.addEventListener('pointermove', function (e) { hover = cellOf(e); });
+cv.addEventListener('pointerleave', function () { hover = null; });
+cv.addEventListener('pointerdown', function (e) {
+  var p = cellOf(e);
+  hover = p;
+  if (p) onCellClick(p.c, p.r);
+});
+
+$('bBuild').onclick = function () { mode = 'build'; updateUI(); };
+$('bDemo').onclick = function () { mode = 'demolish'; setMsg('拆除模式：点击防御塔即可拆除（不返还资源）'); updateUI(); };
+$('bStart').onclick = startWave;
+$('bReset').onclick = reset;
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === ' ') { e.preventDefault(); startWave(); }
+  else if (e.key >= '1' && e.key <= '6') {
+    var i = +e.key - 1;
+    sel = { el: ELS[Math.floor(i / 2)], ver: i % 2 ? 'heavy' : 'fast' };
+    mode = 'build'; updateUI();
+  }
+  else if (e.key === 'b' || e.key === 'B') { mode = 'build'; updateUI(); }
+  else if (e.key === 'd' || e.key === 'D') { mode = 'demolish'; updateUI(); }
+});
+
+// ================= 主循环 =================
+var last = performance.now(), uiAcc = 0;
+function loop(now) {
+  var dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  update(dt);
+  tickFx(dt);
+  draw();
+  uiAcc += dt;
+  if (uiAcc > 0.2) { uiAcc = 0; updateUI(); }
+  requestAnimationFrame(loop);
+}
+
+// 启动
+$('ver').textContent = '版本 ' + VERSION;
+document.title = '水火草塔防 ' + VERSION;
+sel = { el: 'water', ver: 'fast' };
+initTowerButtons();
+reset();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
