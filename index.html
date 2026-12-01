@@ -2,432 +2,422 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>贪吃蛇 - 来挑战我的最高分！</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>简单塔防</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent;
-      user-select: none; -webkit-user-select: none; }
-  html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none;
-      background: linear-gradient(#14251b, #0b140f); color: #fff;
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; min-height: 100%; background: #1b2a22; color: #eee;
       font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  #info { font-size: 18px; margin: 8px; letter-spacing: 1px; }
-  #info span { color: #ffeb3b; font-weight: bold; }
-  canvas { width: min(92vw, 60vh); height: min(92vw, 60vh);
-      border: 4px solid #3e7c3a; border-radius: 12px;
-      box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
-  #pad { display: grid; grid-template-columns: repeat(3, 64px);
-      grid-template-rows: repeat(2, 56px); gap: 8px; margin-top: 14px; }
-  #pad button { border: none; border-radius: 14px; color: #fff; font-size: 22px;
-      background: linear-gradient(#3a4a3f, #26322a); box-shadow: 0 3px 0 #111; }
-  #pad button:active { background: #4caf50; transform: translateY(2px); box-shadow: none; }
-  #tip { color: #7a8a7f; font-size: 13px; margin-top: 8px; }
+  body { display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 8px; }
+  #hud { display: flex; gap: 18px; font-size: 16px; }
+  #hud b { color: #ffd54f; }
+  canvas { width: min(96vw, 640px); height: auto; border-radius: 10px;
+      border: 3px solid #3e6b3a; background: #000; touch-action: manipulation; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  button { border: 2px solid transparent; border-radius: 10px; padding: 8px 10px;
+      font-size: 14px; font-weight: bold; color: #111; cursor: pointer; }
+  button.on { border-color: #fff; box-shadow: 0 0 8px #fff; }
+  button.ctl { background: #455a64; color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  #msg { min-height: 44px; font-size: 14px; color: #c8e6c9; text-align: center;
+      line-height: 1.6; max-width: 640px; }
 </style>
 </head>
 <body>
 
-<div id="info">得分：<span id="score">0</span> ｜ 最高分：<span id="best">0</span></div>
-<canvas id="game" width="400" height="400"></canvas>
-
-<div id="pad">
-  <button id="pause">⏸</button>
-  <button data-d="up">▲</button>
-  <span></span>
-  <button data-d="left">◀</button>
-  <button data-d="down">▼</button>
-  <button data-d="right">▶</button>
+<div id="hud">金币 <b id="gold"></b> ｜ 生命 <b id="life"></b> ｜ 波次 <b id="wave"></b></div>
+<canvas id="c"></canvas>
+<div class="row" id="towers"></div>
+<div class="row">
+  <button class="ctl" id="startBtn">开始</button>
+  <button class="ctl" id="upBtn">升级</button>
+  <button class="ctl" id="sellBtn">出售</button>
+  <button class="ctl" id="restartBtn">重新开始</button>
 </div>
-<div id="tip">滑动屏幕或点击按钮控制方向</div>
+<div id="msg"></div>
 
 <script>
-const $ = id => document.getElementById(id);
-const canvas = $('game'), ctx = canvas.getContext('2d');
-const W = 400, SIZE = 20, COUNT = W / SIZE;
-const R = SIZE * 0.42;                       // 蛇身最粗处半径
-const DIRS = { up: {x:0,y:-1}, down: {x:0,y:1}, left: {x:-1,y:0}, right: {x:1,y:0} };
+// ===== 五行配置 =====
+const EL = ['金', '木', '水', '火', '土'];
+const BEATS = { 金: '木', 木: '土', 土: '水', 水: '火', 火: '金' };   // 左边克右边
+const COL = { 金: '#ffd54f', 木: '#66bb6a', 水: '#4fc3f7', 火: '#ff7043', 土: '#bcaaa4' };
 
-// ===== 高清屏适配（手机上画面不模糊）=====
-const dpr = window.devicePixelRatio || 1;
-canvas.width = canvas.height = W * dpr;
-ctx.scale(dpr, dpr);
+const TW = {
+  金: { name: '金剑塔', cost: 60, range: 110, rate: 600, dmg: 12 },
+  木: { name: '藤蔓塔', cost: 60, range: 100, rate: 500, dmg: 9 },
+  水: { name: '寒冰塔', cost: 70, range: 120, rate: 800, dmg: 14 },
+  火: { name: '烈焰塔', cost: 70, range: 95,  rate: 450, dmg: 8 },
+  土: { name: '巨岩塔', cost: 80, range: 95,  rate: 1000, dmg: 20 },
+};
+const MO = {
+  金: { name: '铁甲兽', hp: 60, spd: 40, gold: 6 },
+  木: { name: '藤妖',   hp: 45, spd: 58, gold: 5 },
+  水: { name: '水灵',   hp: 40, spd: 62, gold: 5 },
+  火: { name: '火狐',   hp: 35, spd: 78, gold: 4 },
+  土: { name: '石傀',   hp: 90, spd: 28, gold: 9 },
+};
 
-// ===== 预先画好草地背景（只画一次，提升性能）=====
-const bg = document.createElement('canvas');
-bg.width = bg.height = W * dpr;
-const bctx = bg.getContext('2d');
-bctx.scale(dpr, dpr);
-for (let y = 0; y < COUNT; y++)
-  for (let x = 0; x < COUNT; x++) {
-    bctx.fillStyle = (x + y) % 2 ? '#1f3d2b' : '#24472f';
-    bctx.fillRect(x * SIZE, y * SIZE, SIZE, SIZE);
+// 固定波次（之后自动随机生成）
+const WAVES = [
+  [{ e: '木', n: 6 }],
+  [{ e: '金', n: 5 }, { e: '火', n: 5 }],
+  [{ e: '水', n: 6 }, { e: '土', n: 3 }],
+  [{ e: '火', n: 8 }, { e: '木', n: 4 }],
+  [{ e: '土', n: 4 }, { e: '金', n: 4 }, { e: '水', n: 4 }],
+];
+
+// 相克：攻击方 a 克制 防守方 d
+function mult(a, d) {
+  if (BEATS[a] === d) return 1.5;
+  if (BEATS[d] === a) return 0.6;
+  return 1;
+}
+// 能克制某属性的塔属性
+const counter = e => Object.keys(BEATS).find(k => BEATS[k] === e);
+
+// ===== 地图 =====
+const T = 50, W = 600, H = 450, COLS = 12, ROWS = 9;
+const WP = [[-1, 2], [4, 2], [4, 6], [8, 6], [8, 1], [13, 1]];   // 路线（格子坐标）
+const pathSet = new Set();
+for (let i = 0; i < WP.length - 1; i++) {
+  const [ax, ay] = WP[i], [bx, by] = WP[i + 1];
+  for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++)
+    for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++)
+      pathSet.add(x + ',' + y);
+}
+const PTS = WP.map(([x, y]) => [(x + .5) * T, (y + .5) * T]);
+const SEG = [];
+let TOTAL = 0;
+for (let i = 0; i < PTS.length - 1; i++) {
+  const [ax, ay] = PTS[i], [bx, by] = PTS[i + 1];
+  const len = Math.hypot(bx - ax, by - ay);
+  SEG.push({ ax, ay, bx, by, s: TOTAL, len });
+  TOTAL += len;
+}
+function posAt(d) {
+  for (const g of SEG) {
+    if (d <= g.s + g.len) {
+      const t = (d - g.s) / g.len;
+      return { x: g.ax + (g.bx - g.ax) * t, y: g.ay + (g.by - g.ay) * t };
+    }
   }
-const vg = bctx.createRadialGradient(W/2, W/2, W*0.3, W/2, W/2, W*0.75);
-vg.addColorStop(0, 'rgba(0,0,0,0)');
-vg.addColorStop(1, 'rgba(0,0,0,0.5)');
-bctx.fillStyle = vg;
-bctx.fillRect(0, 0, W, W);
+  const L = PTS[PTS.length - 1];
+  return { x: L[0], y: L[1] };
+}
 
-// ===== 游戏状态 =====
-let snake, prev, grew, dir, nextDir, food, score, speed;
-let state = 'ready';            // ready | playing | paused | over
-let acc = 0;                    // 距上一步经过的时间，用于平滑插值
-let lastTime = performance.now();
-let headAngle = 0;              // 蛇头朝向（平滑旋转）
-let particles = [];
-let best = Number(localStorage.getItem('snakeBest')) || 0;
-$('best').textContent = best;
+// ===== 画布 =====
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+cv.width = W * dpr; cv.height = H * dpr;
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-const copy = arr => arr.map(p => ({ x: p.x, y: p.y }));
-const center = p => ({ x: (p.x + 0.5) * SIZE, y: (p.y + 0.5) * SIZE });
-const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+// ===== 状态 =====
+let gold, life, waveNo, running, over, spawnQ, waveT, mons, towers, bullets, floats, sel, buildEl;
 
 function reset() {
-  snake = [{x:10,y:10}, {x:9,y:10}, {x:8,y:10}, {x:7,y:10}];
-  prev = copy(snake);
-  grew = true;
-  dir = nextDir = DIRS.right;
-  headAngle = 0;
-  score = 0; speed = 160; acc = 0;
-  particles = [];
-  $('score').textContent = 0;
-  placeFood();
+  gold = 120; life = 20; waveNo = 0;
+  running = false; over = false;
+  spawnQ = []; waveT = 0;
+  mons = []; towers = []; bullets = []; floats = [];
+  sel = null; buildEl = '金';
+  msg('选择下方的塔，点击空地建造。准备好后点击“开始”');
+  ui();
 }
 
-function start() { reset(); state = 'playing'; }
+const rangeOf = t => TW[t.el].range + 10 * (t.lvl - 1);
+const dmgOf = t => TW[t.el].dmg * (1 + 0.4 * (t.lvl - 1));
+const towerAt = (c, r) => towers.find(t => t.x === c && t.y === r);
 
-function placeFood() {
-  do {
-    food = { x: Math.floor(Math.random() * COUNT), y: Math.floor(Math.random() * COUNT) };
-  } while (snake.some(s => s.x === food.x && s.y === food.y));
+// ===== 波次 =====
+function getGroups(i) {
+  if (i < WAVES.length) return WAVES[i];
+  // 无限模式：随机 3 种属性，数量递增
+  const pool = [...EL].sort(() => Math.random() - .5).slice(0, 3);
+  return pool.map(e => ({ e, n: 4 + Math.floor(i / 2) }));
 }
 
-// ===== 逻辑更新（每走一格执行一次）=====
-function update() {
-  dir = nextDir;
-  const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
-  const hitWall = head.x < 0 || head.y < 0 || head.x >= COUNT || head.y >= COUNT;
-  const hitSelf = snake.slice(0, -1).some(s => s.x === head.x && s.y === head.y);
-
-  if (hitWall || hitSelf) {
-    state = 'over';
-    prev = copy(snake); grew = true; acc = 0;
-    if (score > best) {
-      best = score;
-      localStorage.setItem('snakeBest', best);
-      $('best').textContent = best;
-    }
-    return;
+function startWave() {
+  if (running || over) return;
+  const i = waveNo, groups = getGroups(i), hm = 1 + i * 0.15;   // 生命随波次提升
+  spawnQ = [];
+  let t = 0;
+  for (const g of groups) {
+    for (let k = 0; k < g.n; k++) { spawnQ.push({ e: g.e, at: t, hm }); t += 600; }
+    t += 1200;   // 组与组之间的间隔
   }
-
-  prev = copy(snake);           // 记录移动前的位置，用于插值动画
-  snake.unshift(head);
-
-  if (head.x === food.x && head.y === food.y) {
-    grew = true;
-    score += 10;
-    speed = Math.max(70, speed - 4);
-    $('score').textContent = score;
-    burst(food);
-    placeFood();
-  } else {
-    snake.pop();
-    grew = false;
-  }
+  waveNo++;
+  waveT = 0; running = true; sel = null;
+  const desc = groups.map(g => MO[g.e].name + '×' + g.n).join('，');
+  const cs = [...new Set(groups.map(g => counter(g.e)))].map(e => TW[e].name).join('、');
+  msg(`第 ${waveNo} 波：${desc}<br>推荐建造：<b>${cs}</b>`);
+  ui();
 }
 
-// ===== 主循环：逻辑按格子走，画面每帧刷新 =====
-function frame(now) {
-  const dt = Math.min(50, now - lastTime);
-  lastTime = now;
-
-  if (state === 'playing') {
-    acc += dt;
-    while (acc >= speed && state === 'playing') {
-      acc -= speed;
-      update();
+// ===== 更新逻辑 =====
+function update(dt) {
+  // 刷怪
+  if (running) {
+    waveT += dt;
+    while (spawnQ.length && spawnQ[0].at <= waveT) {
+      const s = spawnQ.shift();
+      const hp = MO[s.e].hp * s.hm;
+      mons.push({ e: s.e, hp, maxHp: hp, d: 0, dead: false, leak: false });
     }
   }
-  const t = Math.min(1, acc / speed);   // 0~1：这一步走了多少
 
-  // 蛇头朝向平滑旋转
-  let diff = Math.atan2(dir.y, dir.x) - headAngle;
-  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-  headAngle += diff * Math.min(1, dt / 70);
-
-  updateParticles(dt);
-  draw(t, now);
-  requestAnimationFrame(frame);
-}
-
-// ===== 计算此刻蛇身经过的折线（像素坐标）=====
-function bodyPath(t) {
-  const pts = [lerp(center(prev[0]), center(snake[0]), t)];   // 蛇头向前滑
-  for (let i = 0; i < prev.length - 1; i++) pts.push(center(prev[i]));
-  const tail = center(prev[prev.length - 1]);
-  // 刚吃到食物时尾巴不动，蛇就自然变长了
-  pts.push(grew ? tail : lerp(tail, center(prev[prev.length - 2]), t));
-  return pts;
-}
-
-// 沿折线每隔 step 像素取一个点，用来画圆串成蛇身
-function sample(pts, step) {
-  const out = [pts[0]];
-  let carry = 0;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1];
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len === 0) continue;
-    let d = step - carry;
-    while (d <= len) {
-      out.push(lerp(a, b, d / len));
-      d += step;
+  // 怪物移动
+  for (const m of mons) {
+    m.d += MO[m.e].spd * dt / 1000;
+    if (!m.leak && m.d >= TOTAL) {
+      m.leak = true;
+      life--;
+      floats.push({ x: W - 60, y: 1.5 * T, text: '-1 ❤', color: '#ff5252', life: 700 });
     }
-    carry = len - (d - step);
-  }
-  out.push(pts[pts.length - 1]);
-  return out;
-}
-
-function circlePath(c, x, y, r) {
-  c.moveTo(x + r, y);
-  c.arc(x, y, r, 0, Math.PI * 2);
-}
-
-// ===== 画蛇 =====
-function drawSnake(now) {
-  const s = sample(bodyPath(drawSnake.t), 3);
-  const n = s.length;
-  // 前半段粗，后半段逐渐变细
-  const rad = i => {
-    const k = i / (n - 1 || 1);
-    return k < 0.55 ? R : R * (1 - (k - 0.55) / 0.45 * 0.65);
-  };
-
-  // 1. 描边 + 阴影（合成一个路径一次性填充，阴影不会叠加变黑）
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetX = 3;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = '#1b5e20';
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) circlePath(ctx, s[i].x, s[i].y, rad(i) + 1.5);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. 身体条纹（从尾到头画，形成鳞片般的花纹）
-  for (let i = n - 1; i >= 0; i--) {
-    ctx.fillStyle = Math.floor(i / 4) % 2 ? '#43a047' : '#66bb6a';
-    ctx.beginPath();
-    circlePath(ctx, s[i].x, s[i].y, rad(i));
-    ctx.fill();
   }
 
-  // 3. 背部高光，营造立体感
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
-  ctx.beginPath();
-  for (let i = 0; i < n; i++) {
-    const r = rad(i);
-    circlePath(ctx, s[i].x - r * 0.25, s[i].y - r * 0.3, r * 0.35);
-  }
-  ctx.fill();
-
-  // 4. 蛇头
-  const h = s[0];
-  ctx.save();
-  ctx.translate(h.x, h.y);
-  ctx.rotate(headAngle);
-
-  // 吐信子（每 1.6 秒吐一次）
-  if (state !== 'over' && now % 1600 < 350) {
-    ctx.strokeStyle = '#e53935';
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(R * 0.9, 0);
-    ctx.lineTo(R * 1.8, 0);
-    ctx.lineTo(R * 2.1, -R * 0.3);
-    ctx.moveTo(R * 1.8, 0);
-    ctx.lineTo(R * 2.1, R * 0.3);
-    ctx.stroke();
+  // 塔攻击
+  for (const t of towers) {
+    t.cd -= dt;
+    if (t.cd > 0) continue;
+    const cx = (t.x + .5) * T, cy = (t.y + .5) * T, R = rangeOf(t);
+    let best = null;
+    for (const m of mons) {
+      if (m.dead || m.leak) continue;
+      const p = posAt(m.d);
+      if (Math.hypot(p.x - cx, p.y - cy) <= R && (!best || m.d > best.d)) best = m;
+    }
+    if (best) {
+      bullets.push({ x: cx, y: cy, m: best, t, done: false });
+      t.cd = TW[t.el].rate;
+    }
   }
 
-  // 头部轮廓
-  ctx.fillStyle = '#1b5e20';
-  ctx.beginPath();
-  ctx.ellipse(R * 0.15, 0, R * 1.15 + 1.5, R + 1.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  const hg = ctx.createRadialGradient(R * 0.2, -R * 0.3, 1, 0, 0, R * 1.2);
-  hg.addColorStop(0, '#8bd88d');
-  hg.addColorStop(1, '#4caf50');
-  ctx.fillStyle = hg;
-  ctx.beginPath();
-  ctx.ellipse(R * 0.15, 0, R * 1.15, R, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 眼睛
-  for (const side of [-1, 1]) {
-    const ex = R * 0.45, ey = side * R * 0.5;
-    if (state === 'over') {             // 死亡时眼睛变成 ✕
-      const e = R * 0.25;
-      ctx.strokeStyle = '#111';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(ex - e, ey - e); ctx.lineTo(ex + e, ey + e);
-      ctx.moveTo(ex + e, ey - e); ctx.lineTo(ex - e, ey + e);
-      ctx.stroke();
+  // 子弹飞行与命中
+  for (const b of bullets) {
+    if (b.m.dead || b.m.leak) { b.done = true; continue; }
+    const p = posAt(b.m.d);
+    const dx = p.x - b.x, dy = p.y - b.y, dist = Math.hypot(dx, dy);
+    const step = 480 * dt / 1000;
+    if (dist <= step + 6) {
+      hit(b, p);
+      b.done = true;
     } else {
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(ex, ey, R * 0.32, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#111';
-      ctx.beginPath(); ctx.arc(ex + R * 0.1, ey, R * 0.17, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(ex + R * 0.15, ey - R * 0.07, R * 0.06, 0, Math.PI * 2); ctx.fill();
+      b.x += dx / dist * step;
+      b.y += dy / dist * step;
     }
   }
-  ctx.restore();
-}
+  bullets = bullets.filter(b => !b.done);
 
-// ===== 画苹果 =====
-function drawFood(now) {
-  const c = center(food);
-  const r = SIZE * 0.4 * (1 + Math.sin(now / 200) * 0.08);   // 呼吸缩放
-  ctx.save();
-  ctx.translate(c.x, c.y);
+  // 飘字
+  for (const f of floats) { f.y -= 30 * dt / 1000; f.life -= dt; }
+  floats = floats.filter(f => f.life > 0);
 
-  ctx.shadowColor = 'rgba(255,82,82,0.9)';
-  ctx.shadowBlur = 15;
-  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-  g.addColorStop(0, '#ff8a80');
-  g.addColorStop(1, '#c62828');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
+  mons = mons.filter(m => !m.dead && !m.leak);
 
-  // 果柄
-  ctx.strokeStyle = '#6d4c41';
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(0, -r * 0.7);
-  ctx.quadraticCurveTo(r * 0.05, -r * 1.15, r * 0.25, -r * 1.3);
-  ctx.stroke();
-
-  // 叶子
-  ctx.fillStyle = '#7cb342';
-  ctx.beginPath();
-  ctx.ellipse(r * 0.5, -r * 1.05, r * 0.42, r * 0.18, -0.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-// ===== 粒子特效 =====
-function burst(p) {
-  const c = center(p);
-  const colors = ['#ff5252', '#ffeb3b', '#ffffff', '#ff8a80'];
-  for (let i = 0; i < 18; i++) {
-    const a = Math.random() * Math.PI * 2, v = 0.05 + Math.random() * 0.15;
-    particles.push({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      life: 1, color: colors[i % colors.length] });
+  // 失败
+  if (life <= 0 && !over) {
+    over = true; running = false; sel = null;
+    msg(`城池陷落！坚守了 ${waveNo} 波。点击“重新开始”再来一局`);
   }
-  particles.push({ x: c.x, y: c.y - 10, vx: 0, vy: -0.04, life: 1, text: '+10' });
+  // 波次完成
+  if (running && !spawnQ.length && !mons.length) {
+    running = false;
+    const b = 20 + waveNo * 5;
+    gold += b;
+    msg(`第 ${waveNo} 波守住了！奖励 ${b} 金币，准备下一波`);
+  }
+  ui();
 }
 
-function updateParticles(dt) {
-  particles.forEach(p => {
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    p.life -= dt / (p.text ? 800 : 500);
-  });
-  particles = particles.filter(p => p.life > 0);
+function hit(b, p) {
+  const m = b.m, t = b.t;
+  const k = mult(t.el, m.e);
+  const dmg = dmgOf(t) * k;
+  m.hp -= dmg;
+  let text = String(Math.round(dmg)), color = '#fff';
+  if (k > 1) { text = '克 ' + Math.round(dmg); color = '#ffeb3b'; }
+  else if (k < 1) { text = '抗 ' + Math.round(dmg); color = '#90a4ae'; }
+  floats.push({ x: p.x, y: p.y - 20, text, color, life: 500 });
+  if (m.hp <= 0 && !m.dead) {
+    m.dead = true;
+    gold += MO[m.e].gold;
+  }
 }
 
-function drawParticles() {
-  particles.forEach(p => {
-    ctx.globalAlpha = p.life;
-    if (p.text) {
+// ===== 绘制 =====
+function render() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 地面
+  for (let r = 0; r < ROWS; r++)
+    for (let c = 0; c < COLS; c++) {
+      ctx.fillStyle = pathSet.has(c + ',' + r) ? '#c8a064' : ((c + r) % 2 ? '#4c8a46' : '#44803f');
+      ctx.fillRect(c * T, r * T, T, T);
+    }
+
+  // 塔
+  for (const t of towers) {
+    const cx = (t.x + .5) * T, cy = (t.y + .5) * T;
+    if (t === sel) {
+      ctx.strokeStyle = 'rgba(255,255,255,.7)';
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.arc(cx, cy, rangeOf(t), 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = '#222';
+    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = COL[t.el];
+    ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#222';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(t.el, cx, cy + 1);
+    for (let i = 0; i < t.lvl; i++) {             // 等级小点
       ctx.fillStyle = '#ffeb3b';
-      ctx.font = 'bold 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(p.text, p.x, p.y);
-    } else {
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 3 * p.life + 0.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(cx - 8 + i * 8, cy + 22, 2.5, 0, Math.PI * 2); ctx.fill();
     }
-  });
+  }
+
+  // 子弹
+  for (const b of bullets) {
+    ctx.fillStyle = COL[b.t.el];
+    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 怪物
+  for (const m of mons) {
+    const p = posAt(m.d);
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.arc(p.x + 2, p.y + 3, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = COL[m.e];
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(m.e, p.x, p.y + 1);
+    // 血条
+    ctx.fillStyle = '#000';
+    ctx.fillRect(p.x - 14, p.y - 22, 28, 4);
+    ctx.fillStyle = '#66ff66';
+    ctx.fillRect(p.x - 14, p.y - 22, 28 * Math.max(0, m.hp / m.maxHp), 4);
+  }
+
+  // 飘字
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 14px sans-serif';
+  for (const f of floats) {
+    ctx.globalAlpha = Math.min(1, f.life / 400);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
   ctx.globalAlpha = 1;
-}
 
-// ===== 绘制整帧 =====
-function draw(t, now) {
-  ctx.drawImage(bg, 0, 0, W, W);
-  drawFood(now);
-  drawSnake.t = t;
-  drawSnake(now);
-  drawParticles();
-
-  if (state !== 'playing') {
-    const text = {
-      ready:  ['贪吃蛇', '点击屏幕开始'],
-      paused: ['暂停中', '点击屏幕继续'],
-      over:   ['游戏结束', `得分 ${score}，点击重新开始`],
-    }[state];
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(0, 0, W, W);
+  if (over) {
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#fff';
-    ctx.textAlign = 'center';
     ctx.font = 'bold 36px sans-serif';
-    ctx.fillText(text[0], W / 2, W / 2 - 10);
-    ctx.font = '18px sans-serif';
-    ctx.fillStyle = '#c8e6c9';
-    ctx.fillText(text[1], W / 2, W / 2 + 28);
+    ctx.fillText('城池陷落', W / 2, H / 2);
   }
 }
 
-// ===== 操作控制 =====
-function turn(d) {
-  if (state !== 'playing') return;
-  if (d.x !== -dir.x || d.y !== -dir.y) nextDir = d;
+// ===== 界面 =====
+function msg(s) { document.getElementById('msg').innerHTML = s; }
+
+function ui() {
+  document.getElementById('gold').textContent = gold;
+  document.getElementById('life').textContent = life;
+  document.getElementById('wave').textContent = waveNo;
+
+  const startBtn = document.getElementById('startBtn');
+  startBtn.textContent = running ? '战斗中…' : `开始第 ${waveNo + 1} 波`;
+  startBtn.disabled = running || over;
+
+  const up = document.getElementById('upBtn');
+  up.textContent = sel ? (sel.lvl >= 3 ? '已满级' : `升级 ${40 * sel.lvl}金`) : '升级';
+  up.disabled = !sel || sel.lvl >= 3;
+
+  const sell = document.getElementById('sellBtn');
+  sell.textContent = sel ? `出售 +${Math.floor(sel.inv * 0.6)}` : '出售';
+  sell.disabled = !sel;
+
+  document.querySelectorAll('#towers button').forEach(b =>
+    b.classList.toggle('on', b.dataset.el === buildEl));
 }
 
-function toggle() {
-  if (state === 'ready' || state === 'over') start();
-  else if (state === 'playing') state = 'paused';
-  else state = 'playing';
-}
-
-let sx = 0, sy = 0;
-document.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
-document.addEventListener('pointerup', e => {
-  if (e.target.closest('button')) return;
-  const dx = e.clientX - sx, dy = e.clientY - sy;
-  if (Math.abs(dx) < 30 && Math.abs(dy) < 30) {
-    if (state !== 'playing') toggle();
-    return;
+function initTowerButtons() {
+  const box = document.getElementById('towers');
+  for (const e of EL) {
+    const b = document.createElement('button');
+    b.dataset.el = e;
+    b.style.background = COL[e];
+    b.textContent = `${e} ${TW[e].name} ${TW[e].cost}金`;
+    b.onclick = () => { buildEl = e; sel = null; ui(); };
+    box.appendChild(b);
   }
-  if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? DIRS.right : DIRS.left);
-  else turn(dy > 0 ? DIRS.down : DIRS.up);
+}
+
+// ===== 输入 =====
+function onTap(px, py) {
+  const c = Math.floor(px / T), r = Math.floor(py / T);
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return;
+  const tw = towerAt(c, r);
+  if (tw) { sel = tw; ui(); return; }
+  sel = null;
+  if (pathSet.has(c + ',' + r)) { msg('路上不能建塔'); ui(); return; }
+  const cost = TW[buildEl].cost;
+  if (gold < cost) { msg('金币不足'); ui(); return; }
+  gold -= cost;
+  towers.push({ x: c, y: r, el: buildEl, lvl: 1, cd: 0, inv: cost });
+  ui();
+}
+
+function upgrade() {
+  if (!sel || sel.lvl >= 3) return;
+  const cost = 40 * sel.lvl;
+  if (gold < cost) { msg('金币不足'); return; }
+  gold -= cost; sel.inv += cost; sel.lvl++;
+  msg(`${TW[sel.el].name} 升到 ${sel.lvl} 级`);
+  ui();
+}
+
+function sellTower() {
+  if (!sel) return;
+  gold += Math.floor(sel.inv * 0.6);
+  towers = towers.filter(t => t !== sel);
+  sel = null;
+  ui();
+}
+
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect();
+  onTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
 });
-
-document.querySelectorAll('[data-d]').forEach(b =>
-  b.addEventListener('pointerdown', () => turn(DIRS[b.dataset.d])));
-$('pause').addEventListener('pointerdown', toggle);
-
+document.getElementById('startBtn').onclick = startWave;
+document.getElementById('upBtn').onclick = upgrade;
+document.getElementById('sellBtn').onclick = sellTower;
+document.getElementById('restartBtn').onclick = reset;
 document.addEventListener('keydown', e => {
-  const map = { ArrowUp:'up', w:'up', ArrowDown:'down', s:'down',
-                ArrowLeft:'left', a:'left', ArrowRight:'right', d:'right' };
-  const k = map[e.key] || map[e.key.toLowerCase()];
-  if (k) { e.preventDefault(); turn(DIRS[k]); }
-  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); }
+  if (e.key >= '1' && e.key <= '5') { buildEl = EL[+e.key - 1]; sel = null; ui(); }
+  else if (e.key === ' ') { e.preventDefault(); startWave(); }
+  else if (e.key === 'u') upgrade();
+  else if (e.key === 's') sellTower();
 });
 
+// ===== 主循环 =====
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(50, now - last);
+  last = now;
+  if (!over) update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+initTowerButtons();
 reset();
-requestAnimationFrame(frame);
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
