@@ -25,11 +25,14 @@
   button.ctl { background: #455a64; color: #fff; }
   button:disabled { opacity: .4; cursor: default; }
   #msg { font-size: 13px; color: #c8e6c9; min-height: 40px; line-height: 1.5; }
+  #err { display: none; background: #5d1f1f; color: #ffcdd2; font-size: 13px;
+    border-radius: 10px; padding: 10px; white-space: pre-wrap; width: 100%; }
   .tip { font-size: 12px; color: #9e9e9e; line-height: 1.7; }
 </style>
 </head>
 <body>
 
+<div id="err"></div>
 <canvas id="map"></canvas>
 
 <div id="panel">
@@ -38,17 +41,14 @@
     <div class="stat">波次 <b id="wave"></b></div>
     <div class="stat">防御塔 <b id="cnt"></b></div>
   </div>
-
   <div class="box">
     <div class="title" id="infoTitle"></div>
     <div id="info"></div>
   </div>
-
   <div class="box">
     <div class="title">防御塔（点击选择）</div>
     <div class="grid" id="towers"></div>
   </div>
-
   <div class="box">
     <div class="grid">
       <button class="ctl" id="bBuild">建造模式</button>
@@ -56,105 +56,132 @@
     </div>
     <button class="ctl" id="bStart" style="margin-top:8px;width:100%">开始</button>
   </div>
-
-  <div class="box"><div id="msg"></div></div>
-
+  <div class="box"><div id="msg">正在加载…</div></div>
   <div class="box tip">
     快捷键：空格开始 ｜ 1–6 选择防御塔 ｜ B 建造 ｜ D 拆除<br>
     上方 4 行与下方 1 行禁止建造。全局最多 10 座防御塔，建造和拆除均不消耗资源。
   </div>
-
   <button class="ctl" id="bReset">重新开始</button>
 </div>
 
 <script>
+window.addEventListener('error', function (e) {
+  var box = document.getElementById('err');
+  box.style.display = 'block';
+  box.textContent = '脚本错误：' + e.message + '\n位置：第 ' + e.lineno + ' 行';
+});
+</script>
+
+<script>
 // ================= 可调参数 =================
-const N = 20, CS = 30, SIZE = N * CS;      // 20x20 格，每格 30px
-const GATE_L = 7, GATE_R = 12;             // 球门列（含），6 格宽
-const TOP_BAN = 4;                         // 上方禁建行数（第 0–3 行）
-const BOT_ROW = N - 1;                     // 下方终点行（禁建）
-const MAX_TOWERS = 10, TOTAL_WAVES = 10, START_LIFE = 1000;
-const RANGE = 4;                           // 防御塔攻击半径（格）
-const BOUNCE_R = 1, BOUNCE_MAX = 5;        // 水塔弹射半径、最大弹射次数
-const SPLASH_R = 1;                        // 火塔爆炸半径
-const SPAWN_GAP = 0.5;                     // 刷怪间隔（秒）
-const SPLASH_RATIO = 0.5, BOUNCE_RATIO = 0.5;
-const MULTI_TARGETS = 3;                   // 草塔同时攻击目标数
+var N = 20, CS = 30, SIZE = N * CS;
+var GATE_L = 7, GATE_R = 12;               // 刷怪口/终点球门列（含），6 格宽
+var TOP_BAN = 4;                           // 上方禁建行数
+var BOT_ROW = N - 1;                       // 下方终点行
+var MAX_TOWERS = 10, TOTAL_WAVES = 10, START_LIFE = 1000;
+var RANGE = 4;                             // 防御塔攻击半径（格）
+var BOUNCE_R = 1, BOUNCE_MAX = 5;          // 水塔弹射半径、最大次数
+var SPLASH_R = 1;                          // 火塔爆炸半径
+var SPLASH_RATIO = 0.5, BOUNCE_RATIO = 0.5;
+var MULTI_TARGETS = 3;                     // 草塔同时攻击目标数
+var ENTER_TIME = 2;                        // 一波怪物需在该秒数内全部进场
+var MIN_SPAWN_GAP = 0.6;                   // 刷怪口内允许出生的最小间距（格）
+// 推挤力阶梯：依据本波剩余未进场数量
+var PUSH_STEPS = [
+  { min: 120, mul: 2.0 },
+  { min: 60,  mul: 1.5 },
+  { min: 30,  mul: 1.2 },
+  { min: 0,   mul: 1.0 }
+];
 
 // ================= 数据 =================
-const ELS = ['水', '火', '草'];
-const EL_INFO = {
-  水: { color: '#4fc3f7', icon: '🌊' },
-  火: { color: '#ff5252', icon: '🔥' },
-  草: { color: '#66bb6a', icon: '🌿' },
+var ELS = ['water', 'fire', 'grass'];
+var EL_NAME = { water: '水', fire: '火', grass: '草' };
+var EL_INFO = {
+  water: { color: '#4fc3f7', icon: '🌊' },
+  fire:  { color: '#ff5252', icon: '🔥' },
+  grass: { color: '#66bb6a', icon: '🌿' }
 };
-const BEATS = { 水: '火', 火: '草', 草: '水' };    // 左边克右边
-const TOWER_DEF = {
+// 左边克右边：水克火，火克草，草克水
+var BEATS = { water: 'fire', fire: 'grass', grass: 'water' };
+var TOWER_DEF = {
   fast:  { name: '快攻', interval: 0.5, dmg: 20 },
-  heavy: { name: '重击', interval: 1.0, dmg: 50 },
+  heavy: { name: '重击', interval: 1.0, dmg: 50 }
 };
-const MON_DEF = {
-  fast: { name: '快速', speed: 1.0, hp: 60 },
-  slow: { name: '慢速', speed: 0.5, hp: 150 },
+var MON_DEF = {
+  fast: { speed: 3.0, hp: 60 },
+  slow: { speed: 1.0, hp: 150 }
 };
 // 刷怪表：每项为该波各属性数量（每种属性快慢各占一半）
-const WAVES = [
-  { 水: 120 },
-  { 火: 120 },
-  { 草: 120 },
-  { 水: 60, 火: 60 },
-  { 火: 60, 草: 60 },
-  { 草: 60, 水: 60 },
-  { 水: 60, 火: 30, 草: 30 },
-  { 火: 60, 水: 30, 草: 30 },
-  { 草: 60, 水: 30, 火: 30 },
-  { 水: 80, 火: 80, 草: 80 },
+var WAVES = [
+  { water: 120 },
+  { fire: 120 },
+  { grass: 120 },
+  { water: 60, fire: 60 },
+  { fire: 60, grass: 60 },
+  { grass: 60, water: 60 },
+  { water: 60, fire: 30, grass: 30 },
+  { fire: 60, water: 30, grass: 30 },
+  { grass: 60, water: 30, fire: 30 },
+  { water: 80, fire: 80, grass: 80 }
 ];
-const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+var DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-function mult(t, m) {            // 攻击方属性 t 对防御方属性 m 的倍率
+function mult(t, m) {
   if (BEATS[t] === m) return 1.5;
   if (BEATS[m] === t) return 0.6;
   return 1;
 }
+function pushMul(remain) {
+  for (var i = 0; i < PUSH_STEPS.length; i++) {
+    if (remain >= PUSH_STEPS[i].min) return PUSH_STEPS[i].mul;
+  }
+  return 1;
+}
 function waveSpec(w) {
-  const spec = WAVES[w - 1];
-  return Object.keys(spec).map(el => ({ el, total: spec[el], fast: spec[el] / 2, slow: spec[el] / 2 }));
+  var spec = WAVES[w - 1], out = [];
+  for (var k in spec) {
+    out.push({ el: k, total: spec[k], fast: spec[k] / 2, slow: spec[k] / 2 });
+  }
+  return out;
 }
 function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
   }
   return a;
 }
+// 排队区：等待进场的怪物（地图外，不显示）
 function buildQueue(w) {
-  const q = [];
-  for (const s of waveSpec(w)) {
-    for (let i = 0; i < s.fast; i++) q.push({ el: s.el, type: 'fast' });
-    for (let i = 0; i < s.slow; i++) q.push({ el: s.el, type: 'slow' });
+  var q = [], specs = waveSpec(w);
+  for (var i = 0; i < specs.length; i++) {
+    var s = specs[i];
+    for (var f = 0; f < s.fast; f++) q.push({ el: s.el, type: 'fast' });
+    for (var g = 0; g < s.slow; g++) q.push({ el: s.el, type: 'slow' });
   }
   return shuffle(q);
 }
 
 // ================= 画布与 DOM =================
-const cv = document.getElementById('map'), ctx = cv.getContext('2d');
-const DPR = window.devicePixelRatio || 1;
+var cv = document.getElementById('map');
+var ctx = cv.getContext('2d');
+var DPR = window.devicePixelRatio || 1;
 cv.width = SIZE * DPR; cv.height = SIZE * DPR;
 ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-const $ = id => document.getElementById(id);
+function $(id) { return document.getElementById(id); }
 
 // ================= 状态 =================
-let towers, monsters, queue, spawnT, wave, running, over, won, life, mode, sel, hover;
-let floats, effects, dist, towerMap;
+var towers, monsters, queue, spawnAcc, waveTotal, wave, running, over, won, life, mode, sel, hover;
+var floats, effects, dist, towerMap;
 
-const idx = (c, r) => r * N + c;
-const inB = (c, r) => c >= 0 && r >= 0 && c < N && r < N;
-const inGate = c => c >= GATE_L && c <= GATE_R;
-const banned = (c, r) => r < TOP_BAN || r === BOT_ROW;
+function idx(c, r) { return r * N + c; }
+function inB(c, r) { return c >= 0 && r >= 0 && c < N && r < N; }
+function inGate(c) { return c >= GATE_L && c <= GATE_R; }
+function banned(c, r) { return r < TOP_BAN || r === BOT_ROW; }
 
 function reset() {
-  towers = []; monsters = []; queue = []; spawnT = 0;
+  towers = []; monsters = []; queue = []; spawnAcc = 0; waveTotal = 0;
   wave = 0; running = false; over = false; won = false;
   life = START_LIFE; mode = 'build'; floats = []; effects = []; hover = null;
   towerMap = new Array(N * N).fill(null);
@@ -163,27 +190,26 @@ function reset() {
   updateUI();
 }
 
-// ================= 寻路（流场）=================
-// 从终点反向计算每个格子到终点的距离。塔所在格代价很高，
-// 只有在完全无路可走时才会穿过塔，此时怪物会破坏该塔。
+// ================= 寻路（从终点反向计算距离）=================
 function rebuildField() {
-  const INF = 1e9;
+  var INF = 1e9;
   dist = new Array(N * N).fill(INF);
-  const done = new Array(N * N).fill(false);
-  for (let c = GATE_L; c <= GATE_R; c++) dist[idx(c, BOT_ROW)] = 0;
-  for (;;) {
-    let u = -1, best = INF;
-    for (let i = 0; i < N * N; i++)
+  var done = new Array(N * N).fill(false);
+  for (var c0 = GATE_L; c0 <= GATE_R; c0++) dist[idx(c0, BOT_ROW)] = 0;
+  while (true) {
+    var u = -1, best = INF;
+    for (var i = 0; i < N * N; i++) {
       if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+    }
     if (u < 0) break;
     done[u] = true;
-    const c = u % N, r = (u / N) | 0;
-    for (const [dc, dr] of DIRS) {
-      const nc = c + dc, nr = r + dr;
+    var c = u % N, r = Math.floor(u / N);
+    for (var k = 0; k < DIRS.length; k++) {
+      var nc = c + DIRS[k][0], nr = r + DIRS[k][1];
       if (!inB(nc, nr)) continue;
-      const v = idx(nc, nr);
+      var v = idx(nc, nr);
       if (done[v]) continue;
-      const cost = towerMap[v] ? 1000 : 1;
+      var cost = towerMap[v] ? 1000 : 1;
       if (best + cost < dist[v]) dist[v] = best + cost;
     }
   }
@@ -194,20 +220,22 @@ function canBuild(c, r) {
   if (!inB(c, r)) return '超出地图';
   if (banned(c, r)) return '该区域禁止建造';
   if (towerMap[idx(c, r)]) return '此处已有防御塔';
-  if (towers.length >= MAX_TOWERS) return `防御塔已达上限 ${MAX_TOWERS} 座，请先拆除一座`;
-  if (monsters.some(m => Math.floor(m.x) === c && Math.floor(m.y) === r)) return '怪物所在位置不能建造';
+  if (towers.length >= MAX_TOWERS) return '防御塔已达上限 ' + MAX_TOWERS + ' 座，请先拆除一座';
+  for (var i = 0; i < monsters.length; i++) {
+    if (Math.floor(monsters[i].x) === c && Math.floor(monsters[i].y) === r) return '怪物所在位置不能建造';
+  }
   return null;
 }
 
 function addTower(c, r) {
-  const t = { c, r, el: sel.el, ver: sel.ver, def: TOWER_DEF[sel.ver], cd: 0 };
+  var t = { c: c, r: r, el: sel.el, ver: sel.ver, def: TOWER_DEF[sel.ver], cd: 0 };
   towers.push(t);
   towerMap[idx(c, r)] = t;
   rebuildField();
 }
 
 function removeTower(t) {
-  towers = towers.filter(x => x !== t);
+  towers = towers.filter(function (x) { return x !== t; });
   towerMap[idx(t.c, t.r)] = null;
   rebuildField();
 }
@@ -215,15 +243,15 @@ function removeTower(t) {
 function onCellClick(c, r) {
   if (!inB(c, r) || over) return;
   if (mode === 'demolish') {
-    const t = towerMap[idx(c, r)];
+    var t = towerMap[idx(c, r)];
     if (t) { removeTower(t); setMsg('已拆除防御塔（不返还资源）'); }
     else setMsg('这里没有防御塔');
   } else {
-    const err = canBuild(c, r);
+    var err = canBuild(c, r);
     if (err) setMsg(err);
     else {
       addTower(c, r);
-      setMsg(`已建造 ${sel.el}·${TOWER_DEF[sel.ver].name}塔（${towers.length}/${MAX_TOWERS}）`);
+      setMsg('已建造 ' + EL_NAME[sel.el] + '·' + TOWER_DEF[sel.ver].name + '塔（' + towers.length + '/' + MAX_TOWERS + '）');
     }
   }
   updateUI();
@@ -234,86 +262,96 @@ function startWave() {
   if (running || over || wave >= TOTAL_WAVES) return;
   wave++;
   queue = buildQueue(wave);
+  waveTotal = queue.length;
+  spawnAcc = 0;
   running = true;
-  spawnT = 0;
-  setMsg(`第 ${wave} 波开始！`);
+  setMsg('第 ' + wave + ' 波开始！怪物涌入中…');
   updateUI();
 }
 
-function freeSpawnX() {
-  const xs = shuffle([7.5, 8.5, 9.5, 10.5, 11.5, 12.5]);
-  for (const x of xs)
-    if (monsters.every(m => Math.hypot(m.x - x, m.y - 0.5) >= 0.8)) return x;
-  return null;
+// 尝试让排队区的一只怪物穿过刷怪口进场
+function tryEnter() {
+  var span = GATE_R - GATE_L;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    var sx = GATE_L + 0.5 + Math.random() * span;
+    var ok = true;
+    for (var j = 0; j < monsters.length; j++) {
+      if (Math.hypot(monsters[j].x - sx, monsters[j].y - 0.5) < MIN_SPAWN_GAP) { ok = false; break; }
+    }
+    if (ok) {
+      var q = queue.shift(), def = MON_DEF[q.type];
+      monsters.push({ el: q.el, type: q.type, speed: def.speed, hp: def.hp, maxHp: def.hp,
+        x: sx, y: 0.5, dead: false });
+      return true;
+    }
+  }
+  return false;                        // 刷怪口拥挤，留在排队区等待
 }
 
 // ================= 更新逻辑 =================
-function spawn(dt) {
+// 进场速率：2 秒内全部进场（在刷怪口有空位的前提下）
+function enterQueue(dt) {
   if (!running || !queue.length) return;
-  spawnT -= dt;
-  if (spawnT > 0) return;
-  const sx = freeSpawnX();
-  if (sx === null) return;              // 刷怪口没有空位，等待
-  const q = queue.shift(), def = MON_DEF[q.type];
-  monsters.push({ el: q.el, type: q.type, speed: def.speed, hp: def.hp, maxHp: def.hp,
-    x: sx, y: 0.5, dead: false });
-  spawnT = SPAWN_GAP;
+  spawnAcc += dt * (waveTotal / ENTER_TIME);
+  while (spawnAcc >= 1 && queue.length) {
+    if (!tryEnter()) { spawnAcc = Math.min(spawnAcc, 1); break; }
+    spawnAcc -= 1;
+  }
 }
 
 function moveMonsters(dt) {
-  for (const m of monsters) {
+  for (var i = 0; i < monsters.length; i++) {
+    var m = monsters[i];
     if (m.dead) continue;
-    const c = Math.floor(m.x), r = Math.floor(m.y);
-    // 冲过终点球门
+    var c = Math.floor(m.x), r = Math.floor(m.y);
     if (r >= BOT_ROW && inGate(c)) {
       m.dead = true;
       life--;
       floats.push({ x: m.x, y: m.y, text: '-1', color: '#ff5252', life: 0.8, max: 0.8 });
       continue;
     }
-    // 进入防御塔所在格 => 塔被破坏
-    const t = towerMap[idx(c, r)];
+    var t = towerMap[idx(c, r)];
     if (t) {
       removeTower(t);
       effects.push({ kind: 'ring', x: (c + .5) * CS, y: (r + .5) * CS, r: CS, color: '#ff8a65', life: .4, max: .4 });
       setMsg('防御塔被怪物破坏！');
     }
-    // 选择距离终点更近的相邻格
-    let bn = null, bd = dist[idx(c, r)];
-    for (const [dc, dr] of DIRS) {
-      const nc = c + dc, nr = r + dr;
+    var bn = null, bd = dist[idx(c, r)];
+    for (var k = 0; k < DIRS.length; k++) {
+      var nc = c + DIRS[k][0], nr = r + DIRS[k][1];
       if (!inB(nc, nr)) continue;
-      const d = dist[idx(nc, nr)];
-      if (d < bd) { bd = d; bn = [nc, nr]; }
+      var d0 = dist[idx(nc, nr)];
+      if (d0 < bd) { bd = d0; bn = [nc, nr]; }
     }
     if (!bn) continue;
-    const tx = bn[0] + .5, ty = bn[1] + .5;
-    const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), step = m.speed * dt;
+    var tx = bn[0] + .5, ty = bn[1] + .5;
+    var dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), step = m.speed * dt;
     if (d <= step) { m.x = tx; m.y = ty; }
     else { m.x += dx / d * step; m.y += dy / d * step; }
   }
 }
 
-// 怪物之间互相挤开（可以推挤、腾出空间）
+// 怪物互相推挤；推挤力随本波剩余未进场数量阶梯增强（全场生效）
 function separate() {
-  const minD = 0.7;
-  for (let i = 0; i < monsters.length; i++) {
-    const a = monsters[i];
+  var minD = 0.7;
+  var mul = pushMul(queue.length);
+  for (var i = 0; i < monsters.length; i++) {
+    var a = monsters[i];
     if (a.dead) continue;
-    for (let j = i + 1; j < monsters.length; j++) {
-      const b = monsters[j];
+    for (var j = i + 1; j < monsters.length; j++) {
+      var b = monsters[j];
       if (b.dead) continue;
-      let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
       if (d >= minD) continue;
       if (d < 1e-4) { dx = Math.random() - .5; dy = Math.random() - .5; d = Math.hypot(dx, dy); }
-      const push = (minD - d) / 2, ux = dx / d, uy = dy / d;
+      var push = (minD - d) / 2 * mul, ux = dx / d, uy = dy / d;
       a.x -= ux * push; a.y -= uy * push;
       b.x += ux * push; b.y += uy * push;
     }
   }
-  for (const m of monsters) {
-    m.x = Math.min(N - .2, Math.max(.2, m.x));
-    m.y = Math.min(N - .2, Math.max(.2, m.y));
+  for (var k = 0; k < monsters.length; k++) {
+    monsters[k].x = Math.min(N - .2, Math.max(.2, monsters[k].x));
+    monsters[k].y = Math.min(N - .2, Math.max(.2, monsters[k].y));
   }
 }
 
@@ -324,322 +362,29 @@ function hitM(m, dmg) {
 }
 
 function line(a, b, color) {
-  effects.push({ kind: 'line', x1: a.x * CS, y1: a.y * CS, x2: b.x * CS, y2: b.y * CS, color, life: .3, max: .3 });
+  effects.push({ kind: 'line', x1: a.x * CS, y1: a.y * CS, x2: b.x * CS, y2: b.y * CS, color: color, life: .3, max: .3 });
 }
+
+function distTo(m, x, y) { return Math.hypot(m.x - x, m.y - y); }
 
 function attack(dt) {
-  for (const t of towers) {
+  for (var i = 0; i < towers.length; i++) {
+    var t = towers[i];
     t.cd -= dt;
     if (t.cd > 0) continue;
-    const cx = t.c + .5, cy = t.r + .5;
-    const list = monsters
-      .filter(m => !m.dead && Math.hypot(m.x - cx, m.y - cy) <= RANGE)
-      .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy));
+    var cx = t.c + .5, cy = t.r + .5;
+    var list = monsters.filter(function (m) { return !m.dead && distTo(m, cx, cy) <= RANGE; });
+    list.sort(function (a, b) { return distTo(a, cx, cy) - distTo(b, cx, cy); });
     if (!list.length) continue;
     t.cd = t.def.interval;
-    const base = t.def.dmg;
-    const tc = { x: cx, y: cy };
+    var base = t.def.dmg;
+    var tc = { x: cx, y: cy };
+    var color = EL_INFO[t.el].color;
 
-    if (t.el === '水') {                 // 弹射
-      const first = list[0];
-      const d0 = base * mult(t.el, first.el);
+    if (t.el === 'water') {
+      var first = list[0];
+      var d0 = base * mult(t.el, first.el);
       hitM(first, d0);
-      line(tc, first, EL_INFO[t.el].color);
-      const used = new Set([first]);
-      let cur = first;
-      for (let k = 0; k < BOUNCE_MAX; k++) {
-        let nxt = null, nd = Infinity;
-        for (const m of monsters) {
-          if (m.dead || used.has(m)) continue;
-          const d = Math.hypot(m.x - cur.x, m.y - cur.y);
-          if (d <= BOUNCE_R && d < nd) { nd = d; nxt = m; }
-        }
-        if (!nxt) break;
-        used.add(nxt);
-        hitM(nxt, d0 * BOUNCE_RATIO);
-        line(cur, nxt, EL_INFO[t.el].color);
-        cur = nxt;
-      }
-    } else if (t.el === '火') {          // 爆炸
-      const first = list[0];
-      hitM(first, base * mult(t.el, first.el));
-      line(tc, first, EL_INFO[t.el].color);
-      effects.push({ kind: 'ring', x: first.x * CS, y: first.y * CS, r: SPLASH_R * CS,
-        color: EL_INFO[t.el].color, life: .3, max: .3 });
-      for (const m of monsters) {
-        if (m === first || m.dead) continue;
-        if (Math.hypot(m.x - first.x, m.y - first.y) <= SPLASH_R)
-          hitM(m, base * SPLASH_RATIO * mult(t.el, m.el));
-      }
-    } else {                             // 草：同时攻击 3 个目标
-      for (const m of list.slice(0, MULTI_TARGETS)) {
-        hitM(m, base * mult(t.el, m.el));
-        line(tc, m, EL_INFO[t.el].color);
-      }
-    }
-  }
-}
-
-function update(dt) {
-  if (over) return;
-  spawn(dt);
-  moveMonsters(dt);
-  separate();
-  attack(dt);
-  monsters = monsters.filter(m => !m.dead);
-
-  if (life <= 0) {
-    over = true; won = false; running = false; queue = [];
-    setMsg(`城池失守！坚持到了第 ${wave} 波`);
-  } else if (running && !queue.length && !monsters.length) {
-    running = false;
-    if (wave >= TOTAL_WAVES) {
-      over = true; won = true;
-      setMsg(`胜利！全部 ${TOTAL_WAVES} 波守住了，剩余生命 ${life}`);
-    } else {
-      setMsg(`第 ${wave} 波结束，点击“开始”进行第 ${wave + 1} 波`);
-    }
-  }
-}
-
-function tickFx(dt) {
-  for (const f of floats) { f.y -= 20 * dt; f.life -= dt; }
-  for (const e of effects) e.life -= dt;
-  floats = floats.filter(f => f.life > 0);
-  effects = effects.filter(e => e.life > 0);
-}
-
-// ================= 绘制 =================
-function drawTower(t) {
-  const cx = (t.c + .5) * CS, cy = (t.r + .5) * CS, col = EL_INFO[t.el].color;
-  if (t.ver === 'fast') {
-    ctx.fillStyle = '#222';
-    ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.fillStyle = '#ffd54f';
-    ctx.fillRect(cx - 12, cy - 12, 24, 24);
-    ctx.fillStyle = col;
-    ctx.fillRect(cx - 9, cy - 9, 18, 18);
-  }
-  ctx.fillStyle = '#111';
-  ctx.font = 'bold 12px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(t.el, cx, cy + 1);
-}
-
-function drawRange(c, r) {
-  ctx.strokeStyle = 'rgba(255,255,255,.6)';
-  ctx.setLineDash([5, 4]);
-  ctx.beginPath();
-  ctx.arc((c + .5) * CS, (r + .5) * CS, RANGE * CS, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-function draw() {
-  ctx.clearRect(0, 0, SIZE, SIZE);
-
-  // 地面
-  for (let r = 0; r < N; r++)
-    for (let c = 0; c < N; c++) {
-      let col;
-      if (r === 0 && inGate(c)) col = '#c49a3a';
-      else if (r === BOT_ROW && inGate(c)) col = '#b71c1c';
-      else if (r < TOP_BAN) col = '#2b2b2b';
-      else if (r === BOT_ROW) col = '#3a2a2a';
-      else col = (c + r) % 2 ? '#3d6b37' : '#46794a';
-      ctx.fillStyle = col;
-      ctx.fillRect(c * CS, r * CS, CS, CS);
-      ctx.strokeStyle = 'rgba(0,0,0,.18)';
-      ctx.strokeRect(c * CS + .5, r * CS + .5, CS - 1, CS - 1);
-    }
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 13px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('↓ 刷怪口 ↓', SIZE / 2, CS / 2);
-  ctx.fillText('★ 终点 ★', SIZE / 2, SIZE - CS / 2);
-
-  // 悬停提示
-  if (hover && !over) {
-    const t = towerMap[idx(hover.c, hover.r)];
-    const err = mode === 'build' ? canBuild(hover.c, hover.r) : null;
-    if (t) {
-      drawRange(hover.c, hover.r);
-    } else if (mode === 'build') {
-      if (err) {
-        ctx.fillStyle = 'rgba(255,0,0,.3)';
-        ctx.fillRect(hover.c * CS, hover.r * CS, CS, CS);
-      } else {
-        drawRange(hover.c, hover.r);
-        ctx.globalAlpha = .5;
-        drawTower({ c: hover.c, r: hover.r, el: sel.el, ver: sel.ver });
-        ctx.globalAlpha = 1;
-      }
-    } else if (mode === 'demolish' && t) {
-      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
-      ctx.strokeRect(hover.c * CS + 2, hover.r * CS + 2, CS - 4, CS - 4);
-      ctx.lineWidth = 1;
-    }
-  }
-
-  for (const t of towers) drawTower(t);
-
-  // 怪物
-  for (const m of monsters) {
-    const R = m.type === 'fast' ? 8 : 12;
-    const x = m.x * CS, y = m.y * CS, col = EL_INFO[m.el].color;
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
-    ctx.beginPath(); ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#111'; ctx.lineWidth = m.type === 'slow' ? 3 : 2; ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.fillStyle = '#111';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(m.el, x, y + 1);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - R, y - R - 7, R * 2, 4);
-    ctx.fillStyle = '#66ff66';
-    ctx.fillRect(x - R, y - R - 7, R * 2 * Math.max(0, m.hp / m.maxHp), 4);
-  }
-
-  // 特效
-  for (const e of effects) {
-    ctx.globalAlpha = Math.max(0, e.life / e.max);
-    if (e.kind === 'line') {
-      ctx.strokeStyle = e.color; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
-      ctx.lineWidth = 1;
-    } else {
-      ctx.strokeStyle = e.color; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.stroke();
-      ctx.lineWidth = 1;
-    }
-  }
-  // 飘字
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 13px sans-serif';
-  for (const f of floats) {
-    ctx.globalAlpha = Math.max(0, f.life / f.max);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x * CS, f.y * CS);
-  }
-  ctx.globalAlpha = 1;
-
-  // 结算
-  if (over) {
-    ctx.fillStyle = 'rgba(0,0,0,.6)';
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = won ? '#ffd54f' : '#ff5252';
-    ctx.font = 'bold 40px sans-serif';
-    ctx.fillText(won ? '胜利！' : '失败', SIZE / 2, SIZE / 2 - 20);
-    ctx.fillStyle = '#fff';
-    ctx.font = '20px sans-serif';
-    ctx.fillText(won ? `剩余生命：${life}` : `坚守到第 ${wave} 波`, SIZE / 2, SIZE / 2 + 22);
-  }
-}
-
-// ================= 界面 =================
-function setMsg(s) { $('msg').textContent = s; }
-
-function updateUI() {
-  $('life').textContent = life;
-  $('wave').textContent = `${wave} / ${TOTAL_WAVES}`;
-  $('cnt').textContent = `${towers.length} / ${MAX_TOWERS}`;
-
-  // 信息区：战斗中显示当前波，否则显示下一波预告
-  let title, specWave;
-  if (running) { title = `当前：第 ${wave} 波`; specWave = wave; }
-  else if (wave >= TOTAL_WAVES) { title = '全部波次已完成'; specWave = 0; }
-  else { title = `下一波预告：第 ${wave + 1} 波`; specWave = wave + 1; }
-  $('infoTitle').textContent = title;
-  $('info').innerHTML = specWave
-    ? waveSpec(specWave).map(s => `
-        <div class="line" style="color:${EL_INFO[s.el].color}">
-          <span>${EL_INFO[s.el].icon} ${s.el}　${s.total}</span>
-          <span style="font-size:13px">快 ${s.fast} / 慢 ${s.slow}</span>
-        </div>`).join('')
-    : '';
-
-  const bs = $('bStart');
-  bs.textContent = running ? '战斗中…' : (wave >= TOTAL_WAVES ? '已完成' : `开始第 ${wave + 1} 波`);
-  bs.disabled = running || over || wave >= TOTAL_WAVES;
-
-  $('bBuild').classList.toggle('on', mode === 'build');
-  $('bDemo').classList.toggle('on', mode === 'demolish');
-  document.querySelectorAll('.tb').forEach(b =>
-    b.classList.toggle('on', b.dataset.el === sel.el && b.dataset.ver === sel.ver));
-}
-
-function initTowerButtons() {
-  const box = $('towers');
-  for (const el of ELS)
-    for (const ver of ['fast', 'heavy']) {
-      const d = TOWER_DEF[ver];
-      const b = document.createElement('button');
-      b.className = 'tb';
-      b.dataset.el = el; b.dataset.ver = ver;
-      b.style.background = EL_INFO[el].color;
-      b.innerHTML = `${el}·${d.name}<br><small>${d.dmg}伤 / ${d.interval}s</small>`;
-      b.onclick = () => { sel = { el, ver }; mode = 'build'; updateUI(); };
-      box.appendChild(b);
-    }
-}
-
-// ================= 输入 =================
-function cellOf(e) {
-  const rect = cv.getBoundingClientRect();
-  const x = (e.clientX - rect.left) / rect.width * SIZE;
-  const y = (e.clientY - rect.top) / rect.height * SIZE;
-  const c = Math.floor(x / CS), r = Math.floor(y / CS);
-  return inB(c, r) ? { c, r } : null;
-}
-cv.addEventListener('pointermove', e => { hover = cellOf(e); });
-cv.addEventListener('pointerleave', () => { hover = null; });
-cv.addEventListener('pointerdown', e => {
-  const p = cellOf(e);
-  hover = p;
-  if (p) onCellClick(p.c, p.r);
-});
-
-$('bBuild').onclick = () => { mode = 'build'; updateUI(); };
-$('bDemo').onclick = () => { mode = 'demolish'; setMsg('拆除模式：点击防御塔即可拆除（不返还资源）'); updateUI(); };
-$('bStart').onclick = startWave;
-$('bReset').onclick = reset;
-
-document.addEventListener('keydown', e => {
-  if (e.key === ' ') { e.preventDefault(); startWave(); }
-  else if (e.key >= '1' && e.key <= '6') {
-    const i = +e.key - 1;
-    sel = { el: ELS[Math.floor(i / 2)], ver: i % 2 ? 'heavy' : 'fast' };
-    mode = 'build'; updateUI();
-  }
-  else if (e.key === 'b' || e.key === 'B') { mode = 'build'; updateUI(); }
-  else if (e.key === 'd' || e.key === 'D') { mode = 'demolish'; updateUI(); }
-});
-
-// ================= 主循环 =================
-let last = performance.now(), uiAcc = 0;
-function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  update(dt);
-  tickFx(dt);
-  draw();
-  uiAcc += dt;
-  if (uiAcc > 0.2) { uiAcc = 0; updateUI(); }
-  requestAnimationFrame(loop);
-}
-
-// 启动
-sel = { el: '水', ver: 'fast' };
-initTowerButtons();
-reset();
-requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+      line(tc, first, color);
+      var used = [first];
+      var c
