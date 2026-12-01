@@ -3,421 +3,208 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>简单塔防</title>
+<title>水火草塔防</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-  html, body { margin: 0; min-height: 100%; background: #1b2a22; color: #eee;
-      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-  body { display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 8px; }
-  #hud { display: flex; gap: 18px; font-size: 16px; }
-  #hud b { color: #ffd54f; }
-  canvas { width: min(96vw, 640px); height: auto; border-radius: 10px;
-      border: 3px solid #3e6b3a; background: #000; touch-action: manipulation; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  button { border: 2px solid transparent; border-radius: 10px; padding: 8px 10px;
-      font-size: 14px; font-weight: bold; color: #111; cursor: pointer; }
+  body { margin: 0; min-height: 100vh; background: #1b2a22; color: #eee;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; justify-content: center; align-items: flex-start;
+    gap: 16px; padding: 16px; flex-wrap: wrap; }
+  #map { width: min(92vw, 600px); aspect-ratio: 1; border-radius: 8px;
+    border: 3px solid #3e6b3a; background: #000; cursor: pointer; touch-action: none; }
+  #panel { width: 270px; display: flex; flex-direction: column; gap: 10px; }
+  .box { background: #22352b; border-radius: 10px; padding: 10px; }
+  .title { font-weight: bold; margin-bottom: 6px; color: #ffd54f; font-size: 15px; }
+  .stat { display: flex; justify-content: space-between; padding: 2px 0; }
+  .stat b { color: #ffd54f; }
+  .line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; font-weight: bold; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  button { border: 2px solid transparent; border-radius: 8px; padding: 8px 4px;
+    font-size: 14px; font-weight: bold; color: #111; cursor: pointer; }
   button.on { border-color: #fff; box-shadow: 0 0 8px #fff; }
   button.ctl { background: #455a64; color: #fff; }
   button:disabled { opacity: .4; cursor: default; }
-  #msg { min-height: 44px; font-size: 14px; color: #c8e6c9; text-align: center;
-      line-height: 1.6; max-width: 640px; }
+  #msg { font-size: 13px; color: #c8e6c9; min-height: 40px; line-height: 1.5; }
+  .tip { font-size: 12px; color: #9e9e9e; line-height: 1.7; }
 </style>
 </head>
 <body>
 
-<div id="hud">金币 <b id="gold"></b> ｜ 生命 <b id="life"></b> ｜ 波次 <b id="wave"></b></div>
-<canvas id="c"></canvas>
-<div class="row" id="towers"></div>
-<div class="row">
-  <button class="ctl" id="startBtn">开始</button>
-  <button class="ctl" id="upBtn">升级</button>
-  <button class="ctl" id="sellBtn">出售</button>
-  <button class="ctl" id="restartBtn">重新开始</button>
+<canvas id="map"></canvas>
+
+<div id="panel">
+  <div class="box">
+    <div class="stat">生命 <b id="life"></b></div>
+    <div class="stat">波次 <b id="wave"></b></div>
+    <div class="stat">防御塔 <b id="cnt"></b></div>
+  </div>
+
+  <div class="box">
+    <div class="title" id="infoTitle"></div>
+    <div id="info"></div>
+  </div>
+
+  <div class="box">
+    <div class="title">防御塔（点击选择）</div>
+    <div class="grid" id="towers"></div>
+  </div>
+
+  <div class="box">
+    <div class="grid">
+      <button class="ctl" id="bBuild">建造模式</button>
+      <button class="ctl" id="bDemo">拆除模式</button>
+    </div>
+    <button class="ctl" id="bStart" style="margin-top:8px;width:100%">开始</button>
+  </div>
+
+  <div class="box"><div id="msg"></div></div>
+
+  <div class="box tip">
+    快捷键：空格开始 ｜ 1–6 选择防御塔 ｜ B 建造 ｜ D 拆除<br>
+    上方 4 行与下方 1 行禁止建造。全局最多 10 座防御塔，建造和拆除均不消耗资源。
+  </div>
+
+  <button class="ctl" id="bReset">重新开始</button>
 </div>
-<div id="msg"></div>
 
 <script>
-// ===== 五行配置 =====
-const EL = ['金', '木', '水', '火', '土'];
-const BEATS = { 金: '木', 木: '土', 土: '水', 水: '火', 火: '金' };   // 左边克右边
-const COL = { 金: '#ffd54f', 木: '#66bb6a', 水: '#4fc3f7', 火: '#ff7043', 土: '#bcaaa4' };
+// ================= 可调参数 =================
+const N = 20, CS = 30, SIZE = N * CS;      // 20x20 格，每格 30px
+const GATE_L = 7, GATE_R = 12;             // 球门列（含），6 格宽
+const TOP_BAN = 4;                         // 上方禁建行数（第 0–3 行）
+const BOT_ROW = N - 1;                     // 下方终点行（禁建）
+const MAX_TOWERS = 10, TOTAL_WAVES = 10, START_LIFE = 1000;
+const RANGE = 4;                           // 防御塔攻击半径（格）
+const BOUNCE_R = 1, BOUNCE_MAX = 5;        // 水塔弹射半径、最大弹射次数
+const SPLASH_R = 1;                        // 火塔爆炸半径
+const SPAWN_GAP = 0.5;                     // 刷怪间隔（秒）
+const SPLASH_RATIO = 0.5, BOUNCE_RATIO = 0.5;
+const MULTI_TARGETS = 3;                   // 草塔同时攻击目标数
 
-const TW = {
-  金: { name: '金剑塔', cost: 60, range: 110, rate: 600, dmg: 12 },
-  木: { name: '藤蔓塔', cost: 60, range: 100, rate: 500, dmg: 9 },
-  水: { name: '寒冰塔', cost: 70, range: 120, rate: 800, dmg: 14 },
-  火: { name: '烈焰塔', cost: 70, range: 95,  rate: 450, dmg: 8 },
-  土: { name: '巨岩塔', cost: 80, range: 95,  rate: 1000, dmg: 20 },
+// ================= 数据 =================
+const ELS = ['水', '火', '草'];
+const EL_INFO = {
+  水: { color: '#4fc3f7', icon: '🌊' },
+  火: { color: '#ff5252', icon: '🔥' },
+  草: { color: '#66bb6a', icon: '🌿' },
 };
-const MO = {
-  金: { name: '铁甲兽', hp: 60, spd: 40, gold: 6 },
-  木: { name: '藤妖',   hp: 45, spd: 58, gold: 5 },
-  水: { name: '水灵',   hp: 40, spd: 62, gold: 5 },
-  火: { name: '火狐',   hp: 35, spd: 78, gold: 4 },
-  土: { name: '石傀',   hp: 90, spd: 28, gold: 9 },
+const BEATS = { 水: '火', 火: '草', 草: '水' };    // 左边克右边
+const TOWER_DEF = {
+  fast:  { name: '快攻', interval: 0.5, dmg: 20 },
+  heavy: { name: '重击', interval: 1.0, dmg: 50 },
 };
-
-// 固定波次（之后自动随机生成）
+const MON_DEF = {
+  fast: { name: '快速', speed: 1.0, hp: 60 },
+  slow: { name: '慢速', speed: 0.5, hp: 150 },
+};
+// 刷怪表：每项为该波各属性数量（每种属性快慢各占一半）
 const WAVES = [
-  [{ e: '木', n: 6 }],
-  [{ e: '金', n: 5 }, { e: '火', n: 5 }],
-  [{ e: '水', n: 6 }, { e: '土', n: 3 }],
-  [{ e: '火', n: 8 }, { e: '木', n: 4 }],
-  [{ e: '土', n: 4 }, { e: '金', n: 4 }, { e: '水', n: 4 }],
+  { 水: 120 },
+  { 火: 120 },
+  { 草: 120 },
+  { 水: 60, 火: 60 },
+  { 火: 60, 草: 60 },
+  { 草: 60, 水: 60 },
+  { 水: 60, 火: 30, 草: 30 },
+  { 火: 60, 水: 30, 草: 30 },
+  { 草: 60, 水: 30, 火: 30 },
+  { 水: 80, 火: 80, 草: 80 },
 ];
+const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-// 相克：攻击方 a 克制 防守方 d
-function mult(a, d) {
-  if (BEATS[a] === d) return 1.5;
-  if (BEATS[d] === a) return 0.6;
+function mult(t, m) {            // 攻击方属性 t 对防御方属性 m 的倍率
+  if (BEATS[t] === m) return 1.5;
+  if (BEATS[m] === t) return 0.6;
   return 1;
 }
-// 能克制某属性的塔属性
-const counter = e => Object.keys(BEATS).find(k => BEATS[k] === e);
-
-// ===== 地图 =====
-const T = 50, W = 600, H = 450, COLS = 12, ROWS = 9;
-const WP = [[-1, 2], [4, 2], [4, 6], [8, 6], [8, 1], [13, 1]];   // 路线（格子坐标）
-const pathSet = new Set();
-for (let i = 0; i < WP.length - 1; i++) {
-  const [ax, ay] = WP[i], [bx, by] = WP[i + 1];
-  for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++)
-    for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++)
-      pathSet.add(x + ',' + y);
+function waveSpec(w) {
+  const spec = WAVES[w - 1];
+  return Object.keys(spec).map(el => ({ el, total: spec[el], fast: spec[el] / 2, slow: spec[el] / 2 }));
 }
-const PTS = WP.map(([x, y]) => [(x + .5) * T, (y + .5) * T]);
-const SEG = [];
-let TOTAL = 0;
-for (let i = 0; i < PTS.length - 1; i++) {
-  const [ax, ay] = PTS[i], [bx, by] = PTS[i + 1];
-  const len = Math.hypot(bx - ax, by - ay);
-  SEG.push({ ax, ay, bx, by, s: TOTAL, len });
-  TOTAL += len;
-}
-function posAt(d) {
-  for (const g of SEG) {
-    if (d <= g.s + g.len) {
-      const t = (d - g.s) / g.len;
-      return { x: g.ax + (g.bx - g.ax) * t, y: g.ay + (g.by - g.ay) * t };
-    }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  const L = PTS[PTS.length - 1];
-  return { x: L[0], y: L[1] };
+  return a;
+}
+function buildQueue(w) {
+  const q = [];
+  for (const s of waveSpec(w)) {
+    for (let i = 0; i < s.fast; i++) q.push({ el: s.el, type: 'fast' });
+    for (let i = 0; i < s.slow; i++) q.push({ el: s.el, type: 'slow' });
+  }
+  return shuffle(q);
 }
 
-// ===== 画布 =====
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
-const dpr = window.devicePixelRatio || 1;
-cv.width = W * dpr; cv.height = H * dpr;
-ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+// ================= 画布与 DOM =================
+const cv = document.getElementById('map'), ctx = cv.getContext('2d');
+const DPR = window.devicePixelRatio || 1;
+cv.width = SIZE * DPR; cv.height = SIZE * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const $ = id => document.getElementById(id);
 
-// ===== 状态 =====
-let gold, life, waveNo, running, over, spawnQ, waveT, mons, towers, bullets, floats, sel, buildEl;
+// ================= 状态 =================
+let towers, monsters, queue, spawnT, wave, running, over, won, life, mode, sel, hover;
+let floats, effects, dist, towerMap;
+
+const idx = (c, r) => r * N + c;
+const inB = (c, r) => c >= 0 && r >= 0 && c < N && r < N;
+const inGate = c => c >= GATE_L && c <= GATE_R;
+const banned = (c, r) => r < TOP_BAN || r === BOT_ROW;
 
 function reset() {
-  gold = 120; life = 20; waveNo = 0;
-  running = false; over = false;
-  spawnQ = []; waveT = 0;
-  mons = []; towers = []; bullets = []; floats = [];
-  sel = null; buildEl = '金';
-  msg('选择下方的塔，点击空地建造。准备好后点击“开始”');
-  ui();
+  towers = []; monsters = []; queue = []; spawnT = 0;
+  wave = 0; running = false; over = false; won = false;
+  life = START_LIFE; mode = 'build'; floats = []; effects = []; hover = null;
+  towerMap = new Array(N * N).fill(null);
+  rebuildField();
+  setMsg('选择防御塔后点击地块建造。准备好后点击“开始”进行第 1 波。');
+  updateUI();
 }
 
-const rangeOf = t => TW[t.el].range + 10 * (t.lvl - 1);
-const dmgOf = t => TW[t.el].dmg * (1 + 0.4 * (t.lvl - 1));
-const towerAt = (c, r) => towers.find(t => t.x === c && t.y === r);
-
-// ===== 波次 =====
-function getGroups(i) {
-  if (i < WAVES.length) return WAVES[i];
-  // 无限模式：随机 3 种属性，数量递增
-  const pool = [...EL].sort(() => Math.random() - .5).slice(0, 3);
-  return pool.map(e => ({ e, n: 4 + Math.floor(i / 2) }));
-}
-
-function startWave() {
-  if (running || over) return;
-  const i = waveNo, groups = getGroups(i), hm = 1 + i * 0.15;   // 生命随波次提升
-  spawnQ = [];
-  let t = 0;
-  for (const g of groups) {
-    for (let k = 0; k < g.n; k++) { spawnQ.push({ e: g.e, at: t, hm }); t += 600; }
-    t += 1200;   // 组与组之间的间隔
-  }
-  waveNo++;
-  waveT = 0; running = true; sel = null;
-  const desc = groups.map(g => MO[g.e].name + '×' + g.n).join('，');
-  const cs = [...new Set(groups.map(g => counter(g.e)))].map(e => TW[e].name).join('、');
-  msg(`第 ${waveNo} 波：${desc}<br>推荐建造：<b>${cs}</b>`);
-  ui();
-}
-
-// ===== 更新逻辑 =====
-function update(dt) {
-  // 刷怪
-  if (running) {
-    waveT += dt;
-    while (spawnQ.length && spawnQ[0].at <= waveT) {
-      const s = spawnQ.shift();
-      const hp = MO[s.e].hp * s.hm;
-      mons.push({ e: s.e, hp, maxHp: hp, d: 0, dead: false, leak: false });
+// ================= 寻路（流场）=================
+// 从终点反向计算每个格子到终点的距离。塔所在格代价很高，
+// 只有在完全无路可走时才会穿过塔，此时怪物会破坏该塔。
+function rebuildField() {
+  const INF = 1e9;
+  dist = new Array(N * N).fill(INF);
+  const done = new Array(N * N).fill(false);
+  for (let c = GATE_L; c <= GATE_R; c++) dist[idx(c, BOT_ROW)] = 0;
+  for (;;) {
+    let u = -1, best = INF;
+    for (let i = 0; i < N * N; i++)
+      if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+    if (u < 0) break;
+    done[u] = true;
+    const c = u % N, r = (u / N) | 0;
+    for (const [dc, dr] of DIRS) {
+      const nc = c + dc, nr = r + dr;
+      if (!inB(nc, nr)) continue;
+      const v = idx(nc, nr);
+      if (done[v]) continue;
+      const cost = towerMap[v] ? 1000 : 1;
+      if (best + cost < dist[v]) dist[v] = best + cost;
     }
   }
-
-  // 怪物移动
-  for (const m of mons) {
-    m.d += MO[m.e].spd * dt / 1000;
-    if (!m.leak && m.d >= TOTAL) {
-      m.leak = true;
-      life--;
-      floats.push({ x: W - 60, y: 1.5 * T, text: '-1 ❤', color: '#ff5252', life: 700 });
-    }
-  }
-
-  // 塔攻击
-  for (const t of towers) {
-    t.cd -= dt;
-    if (t.cd > 0) continue;
-    const cx = (t.x + .5) * T, cy = (t.y + .5) * T, R = rangeOf(t);
-    let best = null;
-    for (const m of mons) {
-      if (m.dead || m.leak) continue;
-      const p = posAt(m.d);
-      if (Math.hypot(p.x - cx, p.y - cy) <= R && (!best || m.d > best.d)) best = m;
-    }
-    if (best) {
-      bullets.push({ x: cx, y: cy, m: best, t, done: false });
-      t.cd = TW[t.el].rate;
-    }
-  }
-
-  // 子弹飞行与命中
-  for (const b of bullets) {
-    if (b.m.dead || b.m.leak) { b.done = true; continue; }
-    const p = posAt(b.m.d);
-    const dx = p.x - b.x, dy = p.y - b.y, dist = Math.hypot(dx, dy);
-    const step = 480 * dt / 1000;
-    if (dist <= step + 6) {
-      hit(b, p);
-      b.done = true;
-    } else {
-      b.x += dx / dist * step;
-      b.y += dy / dist * step;
-    }
-  }
-  bullets = bullets.filter(b => !b.done);
-
-  // 飘字
-  for (const f of floats) { f.y -= 30 * dt / 1000; f.life -= dt; }
-  floats = floats.filter(f => f.life > 0);
-
-  mons = mons.filter(m => !m.dead && !m.leak);
-
-  // 失败
-  if (life <= 0 && !over) {
-    over = true; running = false; sel = null;
-    msg(`城池陷落！坚守了 ${waveNo} 波。点击“重新开始”再来一局`);
-  }
-  // 波次完成
-  if (running && !spawnQ.length && !mons.length) {
-    running = false;
-    const b = 20 + waveNo * 5;
-    gold += b;
-    msg(`第 ${waveNo} 波守住了！奖励 ${b} 金币，准备下一波`);
-  }
-  ui();
 }
 
-function hit(b, p) {
-  const m = b.m, t = b.t;
-  const k = mult(t.el, m.e);
-  const dmg = dmgOf(t) * k;
-  m.hp -= dmg;
-  let text = String(Math.round(dmg)), color = '#fff';
-  if (k > 1) { text = '克 ' + Math.round(dmg); color = '#ffeb3b'; }
-  else if (k < 1) { text = '抗 ' + Math.round(dmg); color = '#90a4ae'; }
-  floats.push({ x: p.x, y: p.y - 20, text, color, life: 500 });
-  if (m.hp <= 0 && !m.dead) {
-    m.dead = true;
-    gold += MO[m.e].gold;
-  }
+// ================= 防御塔 =================
+function canBuild(c, r) {
+  if (!inB(c, r)) return '超出地图';
+  if (banned(c, r)) return '该区域禁止建造';
+  if (towerMap[idx(c, r)]) return '此处已有防御塔';
+  if (towers.length >= MAX_TOWERS) return `防御塔已达上限 ${MAX_TOWERS} 座，请先拆除一座`;
+  if (monsters.some(m => Math.floor(m.x) === c && Math.floor(m.y) === r)) return '怪物所在位置不能建造';
+  return null;
 }
 
-// ===== 绘制 =====
-function render() {
-  ctx.clearRect(0, 0, W, H);
-
-  // 地面
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLS; c++) {
-      ctx.fillStyle = pathSet.has(c + ',' + r) ? '#c8a064' : ((c + r) % 2 ? '#4c8a46' : '#44803f');
-      ctx.fillRect(c * T, r * T, T, T);
-    }
-
-  // 塔
-  for (const t of towers) {
-    const cx = (t.x + .5) * T, cy = (t.y + .5) * T;
-    if (t === sel) {
-      ctx.strokeStyle = 'rgba(255,255,255,.7)';
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath(); ctx.arc(cx, cy, rangeOf(t), 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    ctx.fillStyle = '#222';
-    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = COL[t.el];
-    ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#222';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(t.el, cx, cy + 1);
-    for (let i = 0; i < t.lvl; i++) {             // 等级小点
-      ctx.fillStyle = '#ffeb3b';
-      ctx.beginPath(); ctx.arc(cx - 8 + i * 8, cy + 22, 2.5, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  // 子弹
-  for (const b of bullets) {
-    ctx.fillStyle = COL[b.t.el];
-    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // 怪物
-  for (const m of mons) {
-    const p = posAt(m.d);
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
-    ctx.beginPath(); ctx.arc(p.x + 2, p.y + 3, 14, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = COL[m.e];
-    ctx.beginPath(); ctx.arc(p.x, p.y, 14, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#111';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(m.e, p.x, p.y + 1);
-    // 血条
-    ctx.fillStyle = '#000';
-    ctx.fillRect(p.x - 14, p.y - 22, 28, 4);
-    ctx.fillStyle = '#66ff66';
-    ctx.fillRect(p.x - 14, p.y - 22, 28 * Math.max(0, m.hp / m.maxHp), 4);
-  }
-
-  // 飘字
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 14px sans-serif';
-  for (const f of floats) {
-    ctx.globalAlpha = Math.min(1, f.life / 400);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
-  }
-  ctx.globalAlpha = 1;
-
-  if (over) {
-    ctx.fillStyle = 'rgba(0,0,0,.5)';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 36px sans-serif';
-    ctx.fillText('城池陷落', W / 2, H / 2);
-  }
+function addTower(c, r) {
+  const t = { c, r, el: sel.el, ver: sel.ver, def: TOWER_DEF[sel.ver], cd: 0 };
+  towers.push(t);
+  towerMap[idx(c, r)] = t;
+  rebuildField();
 }
 
-// ===== 界面 =====
-function msg(s) { document.getElementById('msg').innerHTML = s; }
-
-function ui() {
-  document.getElementById('gold').textContent = gold;
-  document.getElementById('life').textContent = life;
-  document.getElementById('wave').textContent = waveNo;
-
-  const startBtn = document.getElementById('startBtn');
-  startBtn.textContent = running ? '战斗中…' : `开始第 ${waveNo + 1} 波`;
-  startBtn.disabled = running || over;
-
-  const up = document.getElementById('upBtn');
-  up.textContent = sel ? (sel.lvl >= 3 ? '已满级' : `升级 ${40 * sel.lvl}金`) : '升级';
-  up.disabled = !sel || sel.lvl >= 3;
-
-  const sell = document.getElementById('sellBtn');
-  sell.textContent = sel ? `出售 +${Math.floor(sel.inv * 0.6)}` : '出售';
-  sell.disabled = !sel;
-
-  document.querySelectorAll('#towers button').forEach(b =>
-    b.classList.toggle('on', b.dataset.el === buildEl));
-}
-
-function initTowerButtons() {
-  const box = document.getElementById('towers');
-  for (const e of EL) {
-    const b = document.createElement('button');
-    b.dataset.el = e;
-    b.style.background = COL[e];
-    b.textContent = `${e} ${TW[e].name} ${TW[e].cost}金`;
-    b.onclick = () => { buildEl = e; sel = null; ui(); };
-    box.appendChild(b);
-  }
-}
-
-// ===== 输入 =====
-function onTap(px, py) {
-  const c = Math.floor(px / T), r = Math.floor(py / T);
-  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return;
-  const tw = towerAt(c, r);
-  if (tw) { sel = tw; ui(); return; }
-  sel = null;
-  if (pathSet.has(c + ',' + r)) { msg('路上不能建塔'); ui(); return; }
-  const cost = TW[buildEl].cost;
-  if (gold < cost) { msg('金币不足'); ui(); return; }
-  gold -= cost;
-  towers.push({ x: c, y: r, el: buildEl, lvl: 1, cd: 0, inv: cost });
-  ui();
-}
-
-function upgrade() {
-  if (!sel || sel.lvl >= 3) return;
-  const cost = 40 * sel.lvl;
-  if (gold < cost) { msg('金币不足'); return; }
-  gold -= cost; sel.inv += cost; sel.lvl++;
-  msg(`${TW[sel.el].name} 升到 ${sel.lvl} 级`);
-  ui();
-}
-
-function sellTower() {
-  if (!sel) return;
-  gold += Math.floor(sel.inv * 0.6);
-  towers = towers.filter(t => t !== sel);
-  sel = null;
-  ui();
-}
-
-cv.addEventListener('pointerdown', e => {
-  const r = cv.getBoundingClientRect();
-  onTap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
-});
-document.getElementById('startBtn').onclick = startWave;
-document.getElementById('upBtn').onclick = upgrade;
-document.getElementById('sellBtn').onclick = sellTower;
-document.getElementById('restartBtn').onclick = reset;
-document.addEventListener('keydown', e => {
-  if (e.key >= '1' && e.key <= '5') { buildEl = EL[+e.key - 1]; sel = null; ui(); }
-  else if (e.key === ' ') { e.preventDefault(); startWave(); }
-  else if (e.key === 'u') upgrade();
-  else if (e.key === 's') sellTower();
-});
-
-// ===== 主循环 =====
-let last = performance.now();
-function loop(now) {
-  const dt = Math.min(50, now - last);
-  last = now;
-  if (!over) update(dt);
-  render();
-  requestAnimationFrame(loop);
-}
-
-initTowerButtons();
-reset();
-requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+function removeTower(t) {
+  towers = towers.filter(
