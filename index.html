@@ -1,73 +1,353 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>水火草塔防 v1.3</title>
+<html lang="zh-CN" data-page-node-id="v4B5q3S8c4FHN9mi1i7Isc">
+<head data-page-node-id="HY79u9hAsHRCNj83KN005r">
+<meta charset="UTF-8" data-page-node-id="scBnBSnrIkxpAFMWJzOWID">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" data-page-node-id="SC0F2LpnM2YaNMrhOQgtxa">
+<title>元³防守 v2.2</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-  body { margin: 0; min-height: 100vh; background: #1b2a22; color: #eee;
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    display: flex; justify-content: center; align-items: flex-start;
-    gap: 16px; padding: 16px; flex-wrap: wrap; }
-  #map { width: min(92vw, 600px); aspect-ratio: 1; border-radius: 8px;
-    border: 3px solid #3e6b3a; background: #000; cursor: pointer; touch-action: none; }
+
+  body {
+    margin: 0; min-height: 100vh;
+    background-color: #f2ede3;
+    background-image:
+      linear-gradient(rgba(120,95,70,.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(120,95,70,.06) 1px, transparent 1px);
+    background-size: 16px 16px;
+    color: #3a3226;
+    font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: bold;
+    letter-spacing: -.3px;
+    display: flex; justify-content: center; align-items: flex-start; gap: 16px; padding: 14px; flex-wrap: wrap;
+    image-rendering: pixelated;
+  }
+  #stage { display: flex; justify-content: center; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  #leftcol { width: min(92vw, 330px); display: flex; flex-direction: column; gap: 10px; position: relative; }
+  #map {
+    width: 100%; aspect-ratio: 12 / 17;
+    border: 4px solid #5a4636;
+    outline: 2px solid #c9b8a4;
+    box-shadow: 6px 6px 0 #bda98f;
+    background: #fff; cursor: pointer; touch-action: none; image-rendering: pixelated;
+  }
   #panel { width: 270px; display: flex; flex-direction: column; gap: 10px; }
-  .box { background: #22352b; border-radius: 10px; padding: 10px; }
-  .title { font-weight: bold; margin-bottom: 6px; color: #ffd54f; font-size: 15px; }
-  .ver { font-size: 12px; color: #81c784; text-align: right; }
-  .stat { display: flex; justify-content: space-between; padding: 2px 0; }
-  .stat b { color: #ffd54f; }
-  .line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; font-weight: bold; }
+
+  .box { background: #fffdf7; border: 3px solid #5a4636; box-shadow: 4px 4px 0 #bda98f; padding: 10px; }
+  .title { font-weight: bold; margin-bottom: 6px; color: #b4492a; font-size: 15px;
+    text-shadow: 2px 2px 0 #f2d9cc; letter-spacing: -.3px; }
+  .ver { font-size: 11px; color: #9a8874; text-align: right; }
+  .stat { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #d8cbb8; }
+  .stat b { color: #1f6e8c; text-shadow: 1px 1px 0 #d6e8ef; }
+  .line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; font-weight: bold; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  button { border: 2px solid transparent; border-radius: 8px; padding: 8px 4px;
-    font-size: 14px; font-weight: bold; color: #111; cursor: pointer; }
-  button.on { border-color: #fff; box-shadow: 0 0 8px #fff; }
-  button.ctl { background: #455a64; color: #fff; }
-  button:disabled { opacity: .4; cursor: default; }
-  #msg { font-size: 13px; color: #c8e6c9; min-height: 40px; line-height: 1.5; }
-  #err { display: none; background: #5d1f1f; color: #ffcdd2; font-size: 13px;
-    border-radius: 10px; padding: 10px; white-space: pre-wrap; width: 100%; }
-  .tip { font-size: 12px; color: #9e9e9e; line-height: 1.7; }
+
+  button {
+    border: 3px solid #5a4636; border-radius: 0; padding: 9px 4px;
+    font-size: 12px; font-weight: bold; font-family: inherit;
+    color: #3a3226; cursor: pointer; background: #dce9f2;
+    box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #a8bccb, 4px 4px 0 #bda98f;
+  }
+  button:hover { background: #cfe2f0; }
+  button:active { transform: translate(2px,2px);
+    box-shadow: inset 2px 2px 0 #a8bccb, inset -2px -2px 0 #ffffff, 2px 2px 0 #bda98f; }
+  button.on { background: #f5c6d0;
+    box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #d99aa8, 4px 4px 0 #bda98f; }
+  button.ctl { background: #bfe6d2; color: #22513c;
+    box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #8fc7ac, 4px 4px 0 #bda98f; }
+  button:disabled { opacity: .45; cursor: default; }
+
+  #msg { font-size: 12px; color: #6b5c4a; min-height: 40px; line-height: 1.6; }
+  #err { display: none; background: #5d1f1f; color: #ffcdd2; font-size: 12px;
+    border-radius: 0; padding: 10px; white-space: pre-wrap; width: 100%; }
+  .tip { font-size: 11px; color: #877763; line-height: 1.8; }
+
+  /* ===== 地图下方的 6 张竖版独立塔卡 ===== */
+  #dock { width: 100%; background: #fffdf7; border: 3px solid #5a4636; box-shadow: 4px 4px 0 #bda98f;
+    padding: 4px; display: flex; flex-direction: column; gap: 4px; border-width: 2px; }
+  .dock-hd { display: none; align-items: center; justify-content: space-between; padding: 0 2px; }
+  .dock-hd .title { margin: 0; font-size: 12px; color: #b4492a; }
+  .dock-hd .hint { font-size: 10px; color: #9a8874; }
+
+  .cards { display: flex; gap: 4px; }
+  .card { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch;
+    border: 3px solid var(--ec); background: #fffdf7; box-shadow: 3px 3px 0 #bda98f;
+    padding: 3px 0 2px; cursor: pointer; border-width: 2px; transition: transform .1s, box-shadow .1s; }
+  .card .c1 { position: relative; width: 100%; display: flex; flex-direction: row; align-items: flex-start;
+    justify-content: flex-start; gap: 1px; min-height: 34px; padding: 7px 0 0 3px; box-sizing: border-box; }
+  .card:hover { transform: translateY(-3px); box-shadow: 3px 6px 0 #bda98f; }
+  .card.on { box-shadow: 0 0 0 3px #f2b705, 3px 3px 0 #bda98f; background: #fff8e1; }
+  .ring { width: 26px; height: 26px; flex: 0 0 auto; border: none; background: transparent;
+    display: flex; align-items: flex-start; justify-content: flex-start; box-shadow: none; padding: 0; }
+  .ring canvas { width: 26px; height: 26px; image-rendering: pixelated; }
+  .card .nm { position: absolute; top: 1px; right: 2px; z-index: 2;
+    font-size: 10px; font-weight: bold; color: var(--ec); letter-spacing: -.5px;
+    line-height: 1.05; white-space: nowrap; }
+  .row { width: 100%; display: flex; justify-content: flex-start; align-items: baseline; gap: 1px;
+    font-size: 8px; color: #9a8874; padding: 0 0 0 3px; white-space: nowrap; line-height: 1.15; }
+  .row b { color: #3a3226; font-size: 9px; }
+
+  .fxrow { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .fx { display: flex; align-items: flex-start; gap: 6px; min-width: 0; background: #fffdf7;
+    border-left: 3px solid var(--ec); border-top: 2px solid #c9b8a4;
+    border-right: 2px solid #c9b8a4; border-bottom: 2px solid #c9b8a4;
+    color: #6b5c4a; padding: 5px 6px; font-size: 10px; line-height: 1.5; }
+  .fx-hd { flex: 0 0 40px; font-weight: bold; font-size: 10px; color: var(--ec); text-shadow: 1px 1px 0 #f2ede3; }
+  .fx b { color: var(--ec); }
+
+  /* ===== 快捷键说明（防御塔卡牌下方常驻） ===== */
+  #keys { width: 100%; background: #fffdf7; border: 3px solid #5a4636; box-shadow: 4px 4px 0 #bda98f; padding: 9px 10px; }
+  .keys-hd { font-size: 12px; font-weight: bold; color: #b4492a; margin-bottom: 7px; text-shadow: 2px 2px 0 #f2d9cc; }
+  .keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+  .keys-grid div { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #6b5c4a; }
+  .keys-grid b { display: inline-block; min-width: 36px; text-align: center; background: #f2ede3;
+    border: 2px solid #5a4636; box-shadow: inset 1px 1px 0 #ffffff, 2px 2px 0 #c9b8a4;
+    padding: 3px 4px; color: #1f6e8c; font-size: 10px; }
+
+  /* ===== 三系克制表 ===== */
+  .beat-tbl { width: 100%; border-collapse: collapse; text-align: center; font-size: 10px; margin-top: 2px; }
+  .beat-tbl th, .beat-tbl td { border: 2px solid #d8cbb8; padding: 5px 2px; }
+  .beat-tbl thead th, .beat-tbl tbody th { background: #f2ede3; color: #b4492a; }
+  .beat-tbl .corner { font-size: 9px; color: #9a8874; font-weight: normal; line-height: 1.25; }
+  .beat-tbl .m-strong { color: #c0392b; font-weight: bold; }
+  .beat-tbl .m-weak { color: #b5a693; }
+  .beat-tbl .m-normal { color: #6b5c4a; }
+  .beat-note { text-align: center; font-size: 9px; color: #9a8874; margin-top: 6px; }
+
+  /* ===== 点击防御塔弹出的气泡 ===== */
+  #bubble { position: absolute; z-index: 50; display: none; min-width: 130px;
+    background: #fffdf7; border: 3px solid #b4492a; box-shadow: 5px 5px 0 #bda98f;
+    padding: 8px 10px; font-size: 11px; color: #3a3226; }
+  #bubble .b-hd { font-weight: bold; font-size: 12px; margin-bottom: 5px; color: #b4492a; }
+  #bubble .b-st { color: #6b5c4a; font-size: 10px; line-height: 1.6; }
+  #bubble .b-del { display: block; width: 100%; margin-top: 7px; padding: 6px;
+    border: 2px solid #5a4636; background: #f5c6d0; color: #7a1f35; font-weight: bold;
+    font-size: 11px; cursor: pointer;
+    box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #d99aa8; }
+  #bubble .b-del:hover { background: #f0b3c1; }
+
+  /* 场景内已展示：隐藏右侧标题与三个全局数值（保留 DOM 供 JS 取值） */
+  #panel > .box:nth-of-type(1),
+  #panel > .box:nth-of-type(2) { display: none; }
+
+  /* ===== 角色选择：游戏场景内弹层（宽度=场景宽，后续信息面板沿用此范式）===== */
+  #roleModal {
+    position: absolute; z-index: 80; top: 0; left: 0; width: 100%;
+    aspect-ratio: 12 / 17; /* 严格贴合地图区域，不溢出到塔卡 */
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(58,50,38,.30);
+  }
+  #roleModal .rm-box {
+    width: 88%; background: #fffdf7; border: 4px solid #5a4636;
+    outline: 2px solid #c9b8a4; box-shadow: 5px 5px 0 rgba(90,70,54,.5);
+    padding: 10px 11px 11px;
+  }
+  #roleModal .rm-head { display: flex; align-items: baseline; justify-content: space-between;
+    border-bottom: 2px dashed #d8cbb8; padding-bottom: 7px; margin-bottom: 9px; }
+  #roleModal .rm-head .t { font-size: 17px; color: #b4492a; text-shadow: 2px 2px 0 #f2d9cc; }
+  #roleModal .rm-head .h { font-size: 9px; color: #9a8874; }
+  #roleModal .rm-roles { display: flex; gap: 7px; }
+  #roleModal .rr {
+    flex: 1 1 0; min-width: 0; border: 3px solid var(--ec); background: #fffdf7;
+    box-shadow: 3px 3px 0 #bda98f; padding: 6px 4px 7px; cursor: pointer; position: relative;
+  }
+  #roleModal .rr.on { background: #fff8e1; box-shadow: 0 0 0 3px #f2b705, 3px 3px 0 #bda98f; }
+  #roleModal .rr.on::after { content: '✓'; position: absolute; top: 2px; right: 3px;
+    color: #b4492a; font-size: 13px; }
+  #roleModal .rr .ic { height: 50px; display: flex; align-items: center; justify-content: center; }
+  #roleModal .rr .ic img { width: 48px; height: 48px; image-rendering: pixelated; display: block; }
+  #roleModal .rr .nm { font-size: 13px; color: var(--ec); text-align: center; margin: 3px 0 2px; }
+  #roleModal .rr .ds { border-top: 2px dashed #d8cbb8; padding-top: 4px; margin-top: 3px;
+    font-size: 9px; color: #6b5c4a; line-height: 1.5; text-align: center; }
+  #roleModal .rr .ds b { color: var(--ec); }
+  #roleModal .rm-foot { display: flex; justify-content: center;
+    border-top: 2px dashed #d8cbb8; padding-top: 8px; margin-top: 9px; }
+  #roleModal #rmStart { padding: 7px 20px; font-size: 12px; white-space: nowrap; }
+
+
+  /* ===== 玩法引导：首次进入两页介绍 ===== */
+  #guideModal {
+    position: absolute; z-index: 90; top: 0; left: 0; width: 100%;
+    aspect-ratio: 12 / 17;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(58,50,38,.42);
+  }
+  #guideModal .gm-box {
+    width: 90%; max-height: 95%; overflow-y: auto;
+    background: #fffdf7; border: 4px solid #5a4636;
+    outline: 2px solid #c9b8a4; box-shadow: 5px 5px 0 rgba(90,70,54,.5);
+    padding: 9px 11px 10px;
+  }
+  #guideModal .gm-head { display: flex; align-items: baseline; justify-content: space-between;
+    border-bottom: 2px dashed #d8cbb8; padding-bottom: 6px; margin-bottom: 7px; }
+  #guideModal .gm-head .t { font-size: 16px; color: #b4492a; text-shadow: 2px 2px 0 #f2d9cc; }
+  #guideModal .gm-head .pg { font-size: 10px; color: #9a8874; }
+  #guideModal .gm-body { font-size: 11px; color: #6b5c4a; line-height: 1.65; }
+  #guideModal .gm-body h4 { margin: 7px 0 2px; font-size: 12px; color: #b4492a; }
+  #guideModal .gm-body h4:first-child { margin-top: 0; }
+  #guideModal .gm-body p { margin: 1px 0; }
+  #guideModal .gm-body b { color: #3a3226; }
+  #guideModal .gm-foot { display: flex; justify-content: center; gap: 10px;
+    border-top: 2px dashed #d8cbb8; padding-top: 8px; margin-top: 8px; }
+  #guideModal .gm-foot .ctl { padding: 6px 18px; font-size: 12px; }
+  #guideModal .beat-note { font-size: 9px; color: #9a8874; margin-top: 3px; text-align: center; }
+  /* 手册说明书图标：白皮书 + 左侧书脊 + 右侧书页 + 黄色问号（深棕描边保证白底可读） */
+  #helpBtn { position: absolute; z-index: 70; width: 24px; height: 24px; padding: 0;
+    border: 2px solid #6b5c4a; border-left-width: 5px;
+    border-radius: 2px 4px 4px 2px; background: #faf7ee; color: #f2b705;
+    font-size: 15px; font-weight: bold; line-height: 1; cursor: pointer;
+    box-shadow: 2px 2px 0 rgba(74,53,36,.35);
+    text-shadow: -1px -1px 0 #4a3524, 1px -1px 0 #4a3524, -1px 1px 0 #4a3524, 1px 1px 0 #4a3524; }
+  #helpBtn::after { content: ''; position: absolute; right: 0; top: 3px; bottom: 3px;
+    width: 3px; background: #d8cbb0; }
+
+
+  /* ===== 结算弹窗：胜利/失败（替换 canvas 全屏遮罩，场景内弹层范式）===== */
+  #resultModal {
+    position: absolute; z-index: 95; top: 0; left: 0; width: 100%;
+    aspect-ratio: 12 / 17;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(58,50,38,.46);
+  }
+  #resultModal .rs-box {
+    width: 86%; background: #fffdf7; border: 4px solid #5a4636;
+    outline: 2px solid #c9b8a4; box-shadow: 5px 5px 0 rgba(90,70,54,.5);
+    padding: 15px 13px 13px; text-align: center;
+  }
+  #resultModal.win .rs-box { border-color: #b8860b; outline-color: #f2d9cc; }
+  #resultModal.lose .rs-box { border-color: #8a3b3b; outline-color: #e8cccc; }
+  #resultModal .rs-head { border-bottom: 2px dashed #d8cbb8; padding-bottom: 8px; margin-bottom: 10px; }
+  #resultModal .rs-head .t { font-size: 22px; font-weight: bold; }
+  #resultModal.win .rs-head .t { color: #b8860b; text-shadow: 2px 2px 0 #f2d9cc; }
+  #resultModal.lose .rs-head .t { color: #a23b3b; text-shadow: 2px 2px 0 #f2cccc; }
+  #resultModal .rs-score-label { font-size: 11px; color: #9a8874; }
+  #resultModal .rs-score { font-size: 58px; font-weight: bold; line-height: 1.15; color: #d84315;
+    text-shadow: 3px 3px 0 #f2d9cc; }
+  #resultModal.lose .rs-score { color: #a23b3b; text-shadow: 3px 3px 0 #f2cccc; }
+  #resultModal .rs-score-note { font-size: 10px; color: #9a8874; margin-bottom: 4px; }
+  #resultModal .rs-detail { font-size: 12px; color: #6b5c4a; line-height: 1.9; margin: 10px 0 4px; }
+  #resultModal .rs-detail b { color: #3a3226; font-size: 14px; }
+  #resultModal .rs-foot { border-top: 2px dashed #d8cbb8; padding-top: 10px; margin-top: 8px; }
+  #resultModal #rsAgain { padding: 8px 22px; font-size: 13px; }
 </style>
 </head>
-<body>
+<body data-page-node-id="2fy7lf5bRTsNiWYrZduy4O">
 
-<div id="err"></div>
-<canvas id="map"></canvas>
+<div id="err" data-page-node-id="xTJUCJS92r1mdEdkjoTJ88"></div>
 
-<div id="panel">
-  <div class="box">
-    <div class="title">水火草塔防</div>
-    <div class="ver" id="ver"></div>
-  </div>
-  <div class="box">
-    <div class="stat">生命 <b id="life"></b></div>
-    <div class="stat">波次 <b id="wave"></b></div>
-    <div class="stat">防御塔 <b id="cnt"></b></div>
-  </div>
-  <div class="box">
-    <div class="title" id="infoTitle"></div>
-    <div id="info"></div>
-  </div>
-  <div class="box">
-    <div class="title">防御塔（点击选择）</div>
-    <div class="grid" id="towers"></div>
-  </div>
-  <div class="box">
-    <div class="grid">
-      <button class="ctl" id="bBuild">建造模式</button>
-      <button class="ctl" id="bDemo">拆除模式</button>
+<div id="stage">
+<div id="leftcol">
+<canvas id="map" data-page-node-id="N0zzd3gPKSNfoAaAEJ2VuD"></canvas>
+
+<!-- 玩法引导：首次进入两页介绍，问号可随时重开 -->
+<div id="guideModal">
+  <div class="gm-box">
+    <div class="gm-head"><span class="t" id="gmTitle">玩法介绍</span><span class="pg" id="gmPage">1/2</span></div>
+    <div class="gm-body">
+      <div id="gmP1">
+        <h4>目标</h4>
+        <p>怪物从顶部传送门涌出沿路下行，不要让怪物冲进城墙，生命归零即失败，撑过 10 波即胜利。</p>
+        <h4>建造与拆除</h4>
+        <p>点击下方卡牌选择防御塔，点地图空地建造，建造上限随游戏波次提升，可点选已建造的防御塔进行移除。</p>
+      </div>
+      <div id="gmP2" style="display:none">
+        <h4>攻击特性</h4>
+        <div class="fxrow" id="fxrow"></div>
+        <h4>克制关系</h4>
+        <table class="beat-tbl" id="beatTbl"></table>
+      </div>
     </div>
-    <button class="ctl" id="bStart" style="margin-top:8px;width:100%">开始</button>
+    <div class="gm-foot">
+      <button class="ctl" id="gmPrev" style="display:none">← 上一页</button>
+      <button class="ctl" id="gmNext">下一页 →</button>
+    </div>
   </div>
-  <div class="box"><div id="msg">正在加载…</div></div>
-  <div class="box tip">
-    快捷键：空格开始 ｜ 1–6 选择防御塔 ｜ B 建造 ｜ D 拆除<br>
-    上方 4 行与下方 1 行禁止建造。全局最多 10 座防御塔，建造和拆除均不消耗资源。
-  </div>
-  <button class="ctl" id="bReset">重新开始</button>
 </div>
+
+<!-- 结算弹窗：胜利/失败，替换 canvas 全屏遮罩 -->
+<div id="resultModal">
+  <div class="rs-box">
+    <div class="rs-head"><span class="t" id="rsTitle">胜利！</span></div>
+    <div class="rs-score-label" id="rsScoreLabel">最终得分</div>
+    <div class="rs-score" id="rsScore">0</div>
+    <div class="rs-score-note" id="rsScoreNote">剩余生命 1:1 转化为得分</div>
+    <div class="rs-detail" id="rsDetail"></div>
+    <div class="rs-foot"><button class="ctl" id="rsAgain">再来一局 →</button></div>
+  </div>
+</div>
+
+<!-- 角色选择：游戏场景内弹层（宽度=场景宽，后续信息面板沿用此范式） -->
+<div id="roleModal">
+  <div class="rm-box">
+    <div class="rm-head"><span class="t">选择你的角色</span></div>
+    <div class="rm-roles">
+      <div class="rr" data-role="kaigui" style="--ec:#e65100">
+        <div class="ic"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYAAAAGACAYAAACkx7W/AAAFAklEQVR4nO3cIW4bURRA0e/KsLQgWU9pQZbQgNIAI0uFlYwMTAvSJQSUdj0JKC13QWkVyZLjb/ueg0fj59Forh75YwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnM7ihL/FBXi+G/vZM3A+bp98I67Zu9kDADCHAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQNRy9gDwmpv71vN5eZw9ASU2AIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgKjl7AHO3fPd2M+eAWapvf+3T2MxQmwAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUc4COrKb+2PfkRLvz3G9PB75hlfGBgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABC1mD3Atdn/HPvZMwD/LD75xr3GBgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABC1mD0Ah3n/8ev+kOvXqwePmJPZbHcHXf/n1zffoIlsAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFHL2QPQstnu3vT+69XDOCe1/8tlsQEARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABELWcPQMt69TBKav+Xy2IDAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiHIWEGmfv38Y5+THl9+zRyDEBgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABDlLCDSnL1DmQ0AIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgajl7AN7WZrvziIH/sgEARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMA4jb/kRyfqxyhsKQAAAABJRU5ErkJggg==" alt="开桂"></div>
+        <div class="nm">开桂</div>
+        <div class="ds">防御塔上限<b>+1</b></div>
+      </div>
+      <div class="rr" data-role="tiaoqi" style="--ec:#7b1fa2">
+        <div class="ic"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYAAAAGACAYAAACkx7W/AAAGCElEQVR4nO3cMWpbaRhAUWnQEtJrtpBGiwhOJUipVaiTwRisTqtQGVAVk0W4yRaiPnvQNMPADIxBsZ+f5HtO/fz08Rvp8jX/ZAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOOYjvS5cBE28/3pnOe3x5XvDO/GH2MPAMA4BAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKJmYw8AY97ts1wvzvuAnbuDeD9sAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFHTsQeA52zm+9M5J7RcLy7qQA+7p7Oe3x5XvpO8GRsAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBA1GzsAeA1ffz89aIO9LD7c+wR4H/ZAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKLcBcSb2sz3J0f+euezPa6mzpPfZQMAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIchcQF225Xpz5Fz8n1zz/Yfc02CzwXzYAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKHcB8SKb+f50SUf449uXScm55789rqbDTcO1sQEARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABEuQuIN7VcL5z4K57PYffkPPltNgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAodwHxL5v5/uRI3q9z/7/b42o63DSMzQYAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQNR17AIa1me9PQ75/uV4M+Xpe2WH3NOiZbo8rvylXxAYAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQ5d6OK/Ppw27Qu33gLX3/tfYbNCIbAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQNR07AG4bp8+7E7nPP9wdzPcMEG3949nPf/919p3nn/YAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKJmYw8Az7m9fxz0gB7ubq56HngJGwBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAEDUbOwB4DkPdzcXdUCXNg+8hA0AIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgyl1ApH38/HXQ9//49mXQ98NL2AAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACi3AVEmrt6KLMBAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARM3GHoCW2/vHsUcA/mYDAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAScdf9rdVofQSM3QAAAAASUVORK5CYII=" alt="跳棋"></div>
+        <div class="nm">跳棋</div>
+        <div class="ds">防御塔每攻击<b>3次</b><br>会向下移动<b>2格</b></div>
+      </div>
+      <div class="rr" data-role="baizhi" style="--ec:#5a4636">
+        <div class="ic"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAYAAAAGACAYAAACkx7W/AAAEuklEQVR4nO3cMW4TURRAURvNQlLSUCFlCSnTRKIIu6BFVIiWXSRFpDQps4RIaUiTkg2wBrOGCYz/eO459Wj0bMm+es3b7QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADYsv3oAVjW9cX5wXfMsdw+PvlPOSHvRg8AwBgCABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUdPoAViXj+8/jB6BFXl+fRk9AguyAQBECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAERNowdgXZ5fX0aPAByJDQAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBqP3oA1uX64vww5/mb+7vlhuG/+3z1adbzt49P/iM2zAYAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQNY0egJa5t2jmWtttotrn5bTYAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKKm0QPQcnN/tyupfV5Oiw0AIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACiBAAgyi0g0n5+/b7o+7/8+Lbo++Ff2AAAogQAIEoAAKIEACBKAACiBAAgSgAAogQAIEoAAKIEACBKAACi3AIiza0eymwAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUdPoAThxf36NngB4IxsAQJQAAEQJAECUAABECQBAlAAARAkAQJQAAEQJAECUAABECQBA1H70ALQcfj8cRs+wJfuzS79h3swGABAlAABRAgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAEOWOCJuytltDbvWwZjYAgCgBAIgSAIAoAQCIEgCAKAEAiBIAgCgBAIgSAIAoAQCIEgCAKLeASJt7O8htH7bEBgAQJQAAUQIAECUAAFECABAlAABRAgAQJQAAUQIAECUAAFECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOyO6S+TDS5FZMYT+gAAAABJRU5ErkJggg==" alt="白纸"></div>
+        <div class="nm">白纸</div>
+        <div class="ds">胜利最终得分<b>×1.2</b></div>
+      </div>
+    </div>
+    <div class="rm-foot">
+      <button class="ctl" id="rmStart" disabled>开始游戏 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6 张竖版独立塔卡：紧贴地图正下方，宽度与地图一致 -->
+<div id="dock">
+  <div class="dock-hd">
+    <div class="title" style="margin:0">防御塔 · 点击卡牌选择</div>
+    <div class="hint" id="dockHint">已选中：小喷泉</div>
+  </div>
+  <div class="cards" id="cards"></div>
+</div>
+<!-- 快捷键说明（防御塔卡牌下方常驻） -->
+<div id="keys">
+  <div class="keys-hd">快捷键</div>
+  <div class="keys-grid">
+    <div><b>空格</b><span>开始下一波</span></div>
+    <div><b>1–6</b><span>选中建造塔</span></div>
+    <div><b>E</b><span>移除选中塔</span></div>
+    <div><b>R</b><span>移除全部塔</span></div>
+    <div><b>Esc</b><span>关闭气泡</span></div>
+  </div>
+</div>
+<!-- 玩法引导入口：场景第1行最右格 -->
+<button id="helpBtn" title="玩法说明">?</button>
+<!-- 防御塔操作气泡 -->
+<div id="bubble"></div>
+</div><!-- /leftcol -->
+
+<div id="panel" data-page-node-id="lCdkgwbcW0JoqPQDqvLq9F">
+  <div class="box" style="display:none" data-page-node-id="u9ZwBrrTbI3utiPWYBL6C2">
+    <div class="title" data-page-node-id="qWOfjVS6SrzQCEIcv3UtTc">元³防守</div>
+    <div class="ver" id="ver" data-page-node-id="C3gaUzifZk5NXj35wHc8y7"></div>
+  </div>
+  <div class="box" data-page-node-id="4xHagliUz42q70CKmGistQ">
+    <div class="stat" data-page-node-id="VvYILm8pMK7TkS988wx9pk">生命 <b id="life" data-page-node-id="OcMRoQG8mLT8x8pwy20AMw"></b></div>
+    <div class="stat" data-page-node-id="0CMVeOYeJltcdxLNvBO57D">波次 <b id="wave" data-page-node-id="xmqTvk7t2Y1yBCkkucmYaL"></b></div>
+    <div class="stat" data-page-node-id="R1Dal7IcXtYqEgaFtVCI3o">防御塔 <b id="cnt" data-page-node-id="qcv8AOpIexi0FDFGTB2Sxy"></b></div>
+  </div>
+  <div class="box" style="display:none" data-page-node-id="DLXkyuDRxIRBr2EkF4yByG">
+    <div class="title" id="infoTitle" data-page-node-id="08dmUWnJKKKF2PINxPvEVE"></div>
+    <div id="info" data-page-node-id="HD7eJ5AazcXUQdM5A34QJT"></div>
+  </div>
+  <div class="box" data-page-node-id="lE3AOkwhaHCpKX6nMpTPc6">
+    <button class="ctl" id="bStart" style="width:100%" data-page-node-id="3HdTQQqAobCEAKsjfviEbO">开始</button>
+  </div>
+  <div class="box" data-page-node-id="rziNGOnvRFYTGeNzbcdgR6"><div id="msg" data-page-node-id="ixTF401Y4Pzg9jfjEakTF2">正在加载…</div></div>
+  <button class="ctl" id="bReset" data-page-node-id="7jDcsfs1LGMOw1Thjq9PBp">重新开始</button>
+</div>
+</div><!-- /stage -->
 
 <script>
 window.addEventListener('error', function (e) {
@@ -79,19 +359,77 @@ window.addEventListener('error', function (e) {
 
 <script>
 // ================= 版本 =================
-var VERSION = 'v1.3';
+var VERSION = 'v2.2';
+
+// ================= 像素素材（生成阶段离屏光栅化，运行时零计算） =================
+var SPX = {
+"t_f1":{w:32,h:32,p:["#0C447C","#185FA5","#378ADD","#85B7EB","#E6F1FB","#C5D9EA"],d:["................................","................................","...............4................","...............43...............","..............333.3.............",".............3333333............","............333333333...........",".............333.333............","..............33223.............","..............4322..............","..............4322..............","..............4322..33..........","..........33..4322..33..........","..........33..4322..............","..............4322..............","..............4322....4.........","........4.....4322....4.........","........4.....4322..............","..............4322..............","..............4322..............","..............4322..............","..............4322..............","..............4322..............","..............4322..............","..............4322..............","..............4322..............","..............4322..............","..5555555555555555555555555555..","................................","................................","................................","................................"]},
+"t_f2":{w:32,h:32,p:["#0C447C","#185FA5","#378ADD","#85B7EB","#E6F1FB","#C5D9EA"],d:["................................","................................","........444444444444444.........",".........444333333333444........","..........44333333333344........","..........444333333222..........","..........444333333222..........","..........444333333222..........",".........44443333332224.........",".........44443333332224.........",".........444433333322243........","........34444333333222433.......",".......3334443333332223333......","........33444333333222333.......",".........3444333333222.3........","..........444333333222..........","......22..444333333222..22......","......22..444333333222..22......","......22..444333333222..22......","..........444333333222..........",".....33...444333333222...33.....","..........444333333222..........","..........444333333222..........","..........444333333222..........","..........444333333222..........","..........444333333222..........","..........444333333222..........","..5555555555555555555555555555..","................................","................................","................................","................................"]},
+"t_v1":{w:32,h:32,p:["#4A1B0C","#5F5E5A","#888780","#B4B2A9","#D85A30","#EF9F27","#D3D1C7"],d:["................................","................666.............","...............6666.............","..............66666.............",".............66666..............","..............666...............","...............633..............","..............33333.............","...............333..............","................3...............","..............4544..............",".............045440.............",".............0444400............","............001441100...........","............011342110...........","...........00123421100..........","..........0011234221100.........","..........0112234221100.........",".........001123342221100........","........0011223343221110........","........00112233332221100.......",".......0011223333322211100......",".......0111223333322221100......","......001122233333322211100.....",".....00111223333333222211100....",".....00112223333333222211100....","....0011122233333332222211100...","................................","..6666666666666666666666666666..","................................","................................","................................"]},
+"t_v2":{w:32,h:32,p:["#4A1B0C","#5F5E5A","#888780","#B4B2A9","#D85A30","#EF9F27","#D3D1C7"],d:["...........66666666666..........","...........66666666666..........","..........6666666666666.........","...........66666366666..........","...........66666366666..........","............666333666...........","............45555444............","...........0455554440...........","..........04555544400...........","..........044555444000..........",".........00145554421100.........",".........01145554422100.........","........0011245544321100........","........0112245444321100........",".......001122444432221100.......",".......011223444432222100.......","......00112234444322221100......","........01112233433221100.......",".......0011223334333221100......",".......0111223334333221100......","......001122233343332221100.....","......011122333343333221100.....",".....00111223333333332211100....",".....01112223333333332221100....","....0011122333333333332211100...","....0111222333333333332221100...","...001112223333333333322211100..","................................",".666666666666666666666666666666.","................................","................................","................................"]},
+"t_g1":{w:32,h:32,p:["#173404","#27500A","#3B6D11","#639922","#97C459","#633806","#C0DD97"],d:["................................","................................","................................","................................","................................","................................","................................","................................","..........0.....................","..........0.....................",".........010....................",".........010....................","........03210...................","........03210...................",".......003210..........0........",".......0332110.........0........",".......0332210........010.......","......003322100.......010.......","......011222110......03210......",".....00111111100.....33210......",".....00000000000....0332200.....",".........55.........0122210.....",".........55........001111100....",".........55........000000000....",".........55...........55........",".........55...........55........",".........55...........55........",".........55...........55........","..6666666666666666666666666666..","..6666666666666666666666666666..","................................","................................"]},
+"t_g2":{w:32,h:32,p:["#173404","#27500A","#3B6D11","#639922","#97C459","#633806","#C0DD97"],d:["................................","................................","................................","................................","................................","................................","................0...............","...............000..............","...............010..............","..............00100.............","..............03210.............",".............0032100............",".............0332210............",".......0....003322100....0......","......00....033322100...00......","......010..00333222100..010.....",".....0010..03333222100.0010.....",".....01210003333222110001210....","....001210001222222210001210....","....0122110112222222110122110...","...00122210111111111100122210...","...011222110000000000011222110..","..0011111110...55...0011111110..","..00000000000..55...00000000000.","......55.......55.......55......","......55.......55.......55......","......55.......55.......55......","......55.......55.......55......",".666665566666665566666665566666.",".666666666666666666666666666666.","................................","................................"]},
+"fx_meteor":{w:64,h:32,p:["#4A4A4A","#707070","#9E9E9E","#C1371A","#EF6C1A","#F9A825","#FFE082","#5A1A08"],d:["................................................................","................................................................","................................................................","................................................................","................................................................","................................................................","................................................................","................................................................","..............................................01................","........................6.................0111111111............",".........................................011111121111...........","..................55...................001111222222211..........","..................55...................0111122222252211.........",".....................................300111222222252221.........","..............................3333334400111222222252221.........","................3333333333334455555555011122222222222221........","....................444455555555556660001112222552222210........","..........44............3333334444555500111222222222221.........","..........44................333333333400111122222272211.........","....................................3300011114444277110.........",".......................................000111111211110..........","..............44.......................000011111111100..........","..............44.........................00000010000............","..........................................000000000.............","..............................................0.................","................................................................","................................................................","................................................................","................................................................","................................................................","................................................................","................................................................"]},
+"fx_waterjet":{w:64,h:32,p:["#0C447C","#185FA5","#378ADD","#85B7EB","#E6F1FB","#FFFFFF","#B4B2A9"],d:["................................................................","................................................................","..................................3.............................",".................................333............................","........................33....2.33333.2.........................","........................33.2.222.333.222.2..33..................",".........................222222220302222222233..................","........................222222221111122222222...................",".........................2222221233211222222....................","....................2......200112332211002......................","....................2.....0001142332211100......2...............","...........................011142332221100......2...............","...........................001242332221100......................","...........................001242332221100......................","...........................001242332221100......................","...........................001242332221100......................","...........................001242332221100......................","...........................001242332221100......................","............................0124233222110.......................","............................0124233222110.......................","............................0124233222110.......................","............................0124233222110.......................","............................0124233222110.......................","............................0124233222110.......................","............................0122233222110.......................","4444444444444444444444444440000000000000044444444444444444444444","6666666666666666666666666666666666666666666666666666666666666666","6666666666666666666666666666666666666666666666666666666666666666","................................................................","................................................................","................................................................","................................................................"]},
+"fx_leaves":{w:64,h:32,p:["#173404","#27500A","#3B6D11","#639922","#C0DD97","#633806"],d:["................................................................","................................................................","................................................................","................................................................","................................................................","........................................0000....................","........................................0000000.................","........................................02222000000.............","........................................02233422000000..........",".......................................002233432222000..........",".......................................022333433322000..........",".......................................02233343332200...........",".......................................02333343322000...........","............................00000......2222234332200............","............................000000000055552224222000............","............................0222200000...00002222000............","...........................02223222200......0000000.............","...........................0222322220..........0000.............","...........................2222322220...........................","..........................55502322200...........................",".............................0032220............................","................000000000.......0000............................","................000000000.......................................","...............0022322200.......................................","...............022232220........................................","...............222232200........................................","........33....000023220.........................................","........33........00000.........................................","....4...........................................................","................................................................","................................................................","................................................................"]},
+"m_fire_s":{w:32,h:32,p:["#6B1A0A","#C1371A","#EF6C1A","#F9A825","#FFE082","#FFFFFF","#3A1000"],d:["................................","................................","................................","................................","................................","................................","................0...............","................0...............","...............000..............","...............010..............","..............0010..............","..............01210.............","..............01210.............",".............0124210............",".............0122210............","...........11111211111..........","..........1112333332111.........",".........112233343332211........","........01122534443522110.......","........01225654445652210.......","........11225654445652211.......",".......0012256534356522100......","........01122533333522110.......","........01122222222222110.......","........00111222222211100.......",".........001111121111100........","..........0001111111000.........","............000000000...........","...........111..0..111..........","..........11111...11111.........","...........111.....111..........","................................"]},
+"m_fire_l":{w:32,h:32,p:["#6B1A0A","#C1371A","#EF6C1A","#F9A825","#FFE082","#FFFFFF","#3A1000"],d:["................................","................................","................................","................................","................................","................................",".............0.....0............",".............00...00............",".............02.0.20............","............00111110............","............011222110...........","............015222510...........","..........0015652565100.........","......0..001015222510100..0.....","....0020001201122211021000200...","...022222012201111102210222220..","...024442022222202222220244420..","..02244422022222222222022444220.","...024442022222222222220244420..","...022222012222222222210222220..","....0020001222222222221000200...","......0..001122222221100..0.....",".........00011112111100.........","..........0100001000000.........","..........0222330332220.........","..........0223333333220.........","..........2223334333222.........","..........0233344433320.........","..........0223444443220.........","..........0123344433200.........",".............2334332............","................3..............."]},
+"m_water_s":{w:32,h:32,p:["#0C447C","#185FA5","#378ADD","#85B7EB","#E6F1FB","#FFFFFF","#04203F"],d:["................................","................................","................................","................................","................................","................................","................................","................1...............","................1...............","...............11...............","...............121..............","...............121..............","..............1241..............","..............12421.............",".............1122211............","...........15441211111..........","..........1555433332111.........",".........114544433332211........","........01124443333332110.......","........01224543333532210.......","........11225653335652211.......",".......0012256533356522100......","........01125653335652110.......","........01122522222522110.......","........00111222222211100.......",".........001111121111100........","..........0001111111000.........","............000000000...........","...........222..0..222..........","..........22222...22222.........","...........222.....222..........","................................"]},
+"m_water_l":{w:32,h:32,p:["#0C447C","#185FA5","#378ADD","#85B7EB","#E6F1FB","#FFFFFF","#04203F"],d:["................................","................................","................................","................................","................................","..............22322.............","............223333321...........","..........1123333333111.........",".........112223303311111........","........11112011111011111.......",".........111011222110111........","..........1101522251011.........","..........0015652565100.........","......0..001015222510100..0.....","....0020001201122211021000200...","...024442012201111102210244420..","..02244422023333033222022444220.","..02244422022333332222022444220.","..02222222022333332222022222220.","...022222012222322222210222220..","....0020001222222222221000200...","......0..001122222221100..0.....","..........0011112111100.........","............000010000...........",".........111122202221111........",".......0111222222222221110......","......011121122222211221110.....",".....00011111122221111111000....","......000111111221111111000.....",".......0000011111111100000......",".........000000000000000........","................0..............."]},
+"m_grass_s":{w:32,h:32,p:["#173404","#27500A","#3B6D11","#639922","#C0DD97","#FFFFFF","#2A1A08","#633806"],d:["................................","................................","................................","................................","................................","................................","................................","................3...............","................3...............","................43..............","............2...43..2...........",".............22.4322............","..............22432.............","...............232..............",".............1112111............","...........11111211111..........","..........1114333332111.........",".........112444333332211........","........01124443333322110.......","........01224543333532210.......","........11225653335652211.......",".......0012256533356522100......","........01125653335652110.......","........01122522222522110.......","........00111222222211100.......",".........001111121111100........","..........0001111111000.........","............000000000...........","...........222..0..222..........","..........22222...22222.........","...........222.....222..........","................................"]},
+"m_grass_l":{w:32,h:32,p:["#173404","#27500A","#3B6D11","#639922","#C0DD97","#FFFFFF","#2A1A08","#633806"],d:["................................","................................",".............1..2..1............","..........1122322222211.........",".........112333334222211........","........11233334444422211.......",".......0113333444444422110......",".......1122333344444222211......","......001122333374222221100.....",".......0112227222227222110......",".......0011272222222721100......","......770011725222527110077.....",".....777.007256525652700.777....","...77777..0072522252700.77777...",".....777.0777222222277707777....",".....777.077272222272770777.....",".....777.077233373332770777.....",".....7770772223333322277777.....",".....777.077223333322770777.....",".....777.077222232222770777.....",".........077222222222770........","..........0772222222770.........","...........00777277700..........","............000070000...........","..............7707..............","..............7777..............","..............7777..............","..............7777..............","............777777777...........","...........7..7777..77..........","......................7.........","................................"]},
+};
+var MAPDATA={w:120,h:170,p:["#FFCDD2","#B71C1C","#E53935","#FF8A80","#FFAB91","#D7CCC8","#A1887F","#BCAAA4","#EFEBE9","#F1F8E9","#C5E1A5","#DCEDC8","#E8F5E9","#A5D6A7","#C8E6C9","#CFD8DC","#FFF3E0","#FFE0B2","#FFE082","#FFB300","#E65100","#E0E0E0","#4A148C","#7B1FA2","#9C27B0","#CE93D8","#E1BEE7","#1A0A2E","#0D0416"],d:["333333333l333333333lmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmml333333333l333333333l","311131113l311131113lmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnml311131113l311131113l","322222222l322222222lmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnml322222222l322222222l","321112111l321112111lmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnml321112111l321112111l","322222222l322222222lmnrpoopnmlmnrpoopnmlmnrpoopnmlmnrpoopnmlmnrpoopnmlmnrpoopnmlmnrpoopnmlmnrpoopnml322222222l322222222l","321112111l321112111lmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnmlmnroorrnml321112111l321112111l","322222222l322222222lmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnmlmnrrrrrnml322222222l322222222l","321112111l321112111lmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnmlmnnnnnnnml321112111l321112111l","322222222l322222222lmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmmlmmmmmmmmml322222222l322222222l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","555555555l555558755l555555555l555555555l555555555l555555555l555555555l555555555l555555555l555555876l558667555l555555555l","555555555l555555555l875555555l555555555l555558677l555555555l555868777l555877867l555555555l555555676l586676555l555555555l","555555555l876555555l675558675l555555555l558777877l555555555l555767777l555586555l555555555l555555555l567777555l555555555l","555555555l777555555l877755555l555877555l556776765l875587755l555555555l555567555l555587755l555867775l877675555l555555555l","555555555l776555555l667755555l555666555l557777765l775555555l555555555l555576555l555577876l875577675l675555555l555555555l","555558776l555555877l555555555l555777555l555555555l555555555l558655555l555555555l555555555l775555867l775555555l555587555l","555877777l555555877l555555555l555555555l555555555l555555555l557665555l555587555l558786555l555555667l555555555l555566587l","555666775l555555777l555555587l877658777l558776555l587755555l555555875l555567555l555865555l555555555l877876555l586576555l","555577775l555555555l555555567l667757776l556767555l577655555l555555775l555577555l555775555l555555555l677555555l567555555l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","555555555l555555555l555555555l555555555l875877555l865555875l555555586l555555555l555555555l555555555l555877586l555555555l","555555555l558755555l555555555l555555555l775767555l775555555l555555577l555555555l555555555l555555555l555767555l555555877l","555555555l557655555l555558667l555555555l555776555l555555587l555555577l555555555l555588775l555555555l555667555l555555777l","555555555l556775867l555876777l555555555l555555555l555555567l555555555l555587765l587755555l555555555l555777555l555555776l","555586777l556665555l555557667l558677555l555555555l555555555l555555555l867655555l555555555l555587755l555555555l555555555l","555558775l555555555l555876555l556776555l555555875l555555555l558755555l766758766l555555555l555577755l555558787l555586655l","555558775l555587775l555767555l557767555l555555775l555555555l555877555l676757776l555587655l587676755l555555576l875577755l","555555555l555587555l555767555l587555587l555877755l555555555l555776555l555555555l555555555l555555877l555555555l775555555l","555555555l555577555l555555555l577555555l555555555l555555555l555555555l555555555l555555555l555555776l555555555l555555555l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","558655555l555867755l558755555l555555555l555555555l887775587l555555555l555555555l555555555l558765555l555555555l555555555l","557755555l555777767l587755555l555876555l555555555l777775577l867555555l555555555l555555555l587675555l555555555l555586755l","558775555l555777777l556655555l555767555l555555555l777765555l777555555l558755555l555555555l577675555l555555555l555555555l","557665555l555555776l555555555l555787755l555555555l555555555l766588765l555865555l555555555l567758775l555555555l555555555l","555875555l555555555l555555555l558667655l866655555l555555555l555576665l555555555l587755587l555556767l558777755l555877555l","555555555l555555555l555555555l556755555l666755555l555555555l555566555l587755555l867587667l555555555l557777555l555555555l","555555555l555555555l555555587l557755555l555587775l555877755l555555555l566755555l555576677l555555555l555555555l555886755l","555555555l555555555l587765555l555555555l555577765l555767755l555555555l567655587l555555555l555555555l555558776l555776655l","555555555l555555555l576765555l555555555l555577755l555555555l555555555l555555576l555555555l555555555l555556777l555777755l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","99b999999lcccccceccl999999999lcccccccccl999999999lcecccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl","99aa99999lccccccdcdl999999999lcccccccccl999999999lcddccccccl999999999lcccccccccl9999999b9lcccccccccl999999999lcccccccccl","999999999lcccccccccl999999999lcccceccccl9999999b9lccccccffcl999a99999lcccccccccl9999999a9lcccccccccl999999a99lcccccccffl","999999999lcccccccccl999999955lccccdccccl9999999a9lccccccdccl999b9b999lcccccccccl9a999999blcccccccccl99999999blcccccccccl","999999999lcccccccccl999999baalcccccccccl999999999lcccccccccl999a9aa99lcceccccccl99999999alcccccccccl99559999alcccccccccl","9999b9999lccffcccccl999999a99lcccccccccl99999b999lcccddccccl999999999lccdccccccl99999999alcccccccccl999999999lcceccccccl","9999a9999lcccccccccl999999999lcccccccccl99999a999lcccccccccl999999999lcccccccccl999999999lcddccccccl999999999lccdccdcccl","9a9999999lcccdccdccl999999999lcccecffccl99999999blcccccccccl999995599lcccccccccl999999999lcccccffccl999999999lcccccceccl","999999999lcccccccccl999999999lcccdcccdcl99999999alcccccccccl999999999lccccccccdl999999999lccccccccdl999999999lccccccdccl","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","cccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999l","cccccecccl999999999lcccccccccl99999999alcceccccccl999b99999lcecccddccl999999999lccccccdccl999999999lcccccccccl99999a999l","cccccddccl999a999a9lcccccccccl999999999lccddcccccl999a99999lcdcccccccl999999999lcccccccccl999999999lccccccdccl999999999l","cccccccccl99b999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl99999a999lcccccccccl999999999l","cccccccccl99a999999lcccccccccl999999999lcccccccccl999999999lcccccccccl99999b999lcccccccccl999999999lcccccccdcl999999999l","cccccccccl999999999lcecccddccl999999999lcccccccccl999999999lcccccccccl99999a99alccccccccdl999a99999lccccdccccl999999999l","cccccccccl999999999lcdcccccccl9999999b9lcecccccccl9a9999999lcccccccccl999b99999lcccffccccl999999999lcccccccccl99aa99999l","cccccccddl9a9999999lcccccccccl9999999aalcdeccccccl999999999lcccccccccl999a99999lcccccdddcl999999999lcccccccccl999999999l","cccccccccl999999999lcccccccccl999999999lccddcccccl9999aa999lcccdccccdl999999999lcccccccccl999999999lcccccccccl999999999l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","999999999lcccccccccl99999b999lcccccecccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl","999999999lccccdccccl99999aa99lcccccdcecl999999999lccccccdccl999999999lcccccccccl9999999a9lcccccccccl999999999lcccdcccccl","999999999lccccccffcl9999999a9lcccccccddl999999999lcccceccccl999999999lcccccccccl999999999lcccccceccl999999559lcccccccffl","9999b9999lcccccccccl99999999blcccccccccl999999999lccccddcccl999999999lccccdccccl999999a99lccccccdccl999999999lcccceccccl","9999a9999lcccccccccl99999999alcccccccccl99b999999lcccccccccl9aa999999lccccccccdl999999999lcccccccccl999999999lccccddcccl","999999999lcccccccccl999999999lcccccccccl99aa99999lcccccccccl999999999lcceccccccl999559999lcccccccccl99b999999lcccceccccl","99999a999lccdccccccl999999999lcccccccccl99b999999lcccccccccl999999999lccddcccccl999999999lcccccccccl99a99aab9lccccddcccl","999999999lcccccccccl999999999lcccccccccl99a999999lcccccccccl99999b999lcceccccccl999999999lcccccccccl9999999aalcccccccccl","999999aa9lcccccccccl999999999lcccccccccl99999999alcccccccccl99999aa99lccddcccccl999999999lcccddccccl999999999lccccddcccl","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","cccccccccl999999999lcccccccccl999999b99lcccecccecl9b9999999lcccccccccl999999999lcccccccccl9b9999999lcccccccccl999999999l","cccccccccl999999999lccccccccel99b999a99lcccddccddl9a9999999lcccccccccl999999999lcccccccccl9b9999999lccdccecccl999999999l","ccccceeccl9999b9999lccccffccdl99aa99999lcccccccccl999999999lcceccccccl999999999lcccccccccl9a9999999lcccccdcccl99999999al","cccccddecl9999aa999lccccccccdl999999999lcccccccccl999999999lccddcccccl9999999aalcccccccccl999999999lcccccccccl999999999l","cccccccddl999aa9999lcccccccccl999999999lcccccccccl99b999999lcccddcccel999999999lcccccccccl999999999lcccccccccl9999999b9l","cccccccccl999999999lccccccdccl999999999lcccccccccl99a999999lccccccccdl999999b99lcececffccl99999a999lcccccccccl9999999a9l","cccccccccl999999999lcccccccccl999999999lcccccccccl995599999lcccccccccl999999a99lcdddcceccl999999999lcccccccccl999999999l","cccccccccl99a999999lcccccccccl999999999lcccccccccl999999999lcccccccccl9aa9999a9lccccccddcl999999999lcccccccccl999999999l","cccccccccl99aa99999lcccccccccl999999999lccccccccdl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl99a999999l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","999999999lcccccccccl999999999lcccccccccl999999999lcecccccccl999999999lcccccccccl999999999lcecccccccl999999999lcececccccl","999999999lcccccccccl999999999lcccccccccl999999999lcdcccccccl99999999alcccccceccl9b9999999lcdcccccccl9a9999999lcdcddccccl","999999999lcccdcccccl9999b9999lcccccccccl99999b999lcccccccccl999999999lccccccdccl9a9999999lccffcccccl999999999lcccccccccl","999999999lcccccecccl9999a9999lcccccccccl99999a999lcccccccccl999999999lcccccccdcl999999999lccdccdcccl999999999lcccccccccl","99999999alcccccdcccl999a99999lccccffcccl999955999lcccccccccl999a99999lcccccccccl999999999lcecccccccl999559999lcccccccccl","999999999lcccccccccl999999999lcccccccccl999999999lccccecccdl999999999lccdffccccl999999999lcddccccccl999999999lcceccccccl","999559999lccccdccecl999999999lcccccccccl99999999blccccdccecl99b999999lcccccdcccl9b9999999lcccccccccl999999999lccdccccccl","999999999lcccccccdcl99b9999b9lccdddccccl9999999aalcccccccdcl99a999999lcccccccccl9aa999999lcccccccccl999999999lcccccccccl","999999a9alcccccccccl99a9999a9lccdccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl99999999alcccccccccl","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","cccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999l","ccccccccdl99999999alcccccccccl999999999lcccccccccl999999999lcccccccccl9999b9999lcccccccccl999999999lcccccdcccl99aa99b99l","cccccccccl999999999lcccccccccl999999999lcccceccccl999999999lcecccccccl9999a9999lcceccccccl999999999lcdcccccccl999999a99l","cdcccccccl9999999b9lcccccccccl999999b99lccccddcccl999999999lcdcffccccl99999b999lccddcccccl999999999lcccccccccl999999999l","cccccffccl9999999a9lcecccccccl999559aa9lcccccccccl999999999lcccccccccl9999ba999lccceccccdl9999b9999lcccdcccccl999999999l","cccccccccl999955999lcdcccccccl999999999lcccccccccl999999999lccdccccccl9999a5599lcccdcccccl9999a9999lcccccccccl999999999l","cccccccccl999999999lcccccceccl9aa999999lcccccccccl999999999lcccccccccl999999999lcccccceccl9b9999999lcccccccccl999999999l","cccccccccl999999999lccccccdccl999999999lcccecccdcl9999aa999lcccccccccl999999999lccccccdccl9aa999999lcccccdcccl999999999l","cccccccccl99999aa99lcccccccccl999999999lcccdcddccl99999a999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999b99lcccccccccl999999999lcccccccccl999999999lcccccccccl","99999999alcccccccccl9999a9999lcccccccccl9a9999999lcccccccccl999999aa9lcccccccccl999999999lcccccccdcl999999999lcccccceccl","999999999lcccccecccl999999999lccccccdccl999999999lcccccccccl999999999lcccecccccl999999999lcccccccccl9999999b9lccceccdccl","999999999lcccccdcccl999999999lcccdcccccl999999999lcccccddccl999999999lcccdcecccl99999ba99lccddccccdl9999999a9lcccddceccl","999999999lcccceccccl999999b99lcccccccccl99b999999lcccccccccl999999999lcccccdcccl99999aa99lcccccccccl999999999lccccccdccl","9999a9999lccccddeccl999999a99lcccccccccl99a955999lcccecccccl999999999lcccccecccl999999999lcccccccccl9999b9999lcccccccccl","999999999lccccccddcl999999999lcccccccccl999999999lcccdcccccl99a999999lcccccdcccl999999999lccccccccel9999a9999lcccccccccl","999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999559lcddccccccl999999999lccccccccdl999999999lcccccccccl","999aa99a9lcccccccccl999999999lcccccccccl999999999lcccccccccl99a999999lcccccccccl999999999lcccccccccl999999999lcccccccccl","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","cccccccccl999999999lcccccccccl999999999lcccceccccl999999999lcccccccccl999999999lcccccccccl999b99999lcccccccccl999999999l","cccccccccl999999999lcccccccccl99b999999lccccddcccl999999999lcccccccccl999999999lcccccccccl999a99999lccccccccdl999a99999l","cccccccccl999999999lccdccccccl99a999559lcccccccdcl999999b99lccccccccdl999999999lcccccccccl999999999lcccccccccl999999999l","cccccccccl9ba999999lcccccccccl999999999lcccccccccl999999a55lcccccccccl999999999lccdccccccl999999999lcccccccccl999999999l","cccccccccl9a99999b9lccddccccdl999a99999lcccccccccl9b9999999lccecccddcl999999999lcccccccccl999999999lcccccffccl999999999l","cccccccecl9999999aalcccccccccl999999999lcccccccccl9a9999999lccdccccccl999a99999lcccccccccl99b999999lcccccccccl999559999l","cddcffcdcl9999999a9lcccccccccl999999999lcccccccccl99a999999lcccccccccl999999999lcccccccccl99aa99999lcccccccccl99999a999l","cccdcccccl999999999lcccccccccl999999999lcccceccccl999999b99lcccccccffl99999b999lcccccccccl999999999lccccccecdl999999999l","cccccccccl999999999lcccccccccl999999999lccccdccccl999999a99lcccccccccl999a9a999lcccccccdcl999999999lccccccddcl999999999l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","999999999lcccccccccl999999999lcccccccccl999b99999lcccccccccl999999b99lcccccccccl999999999lcccccccccl999999b99lcccccceccl","999999999lcccccccccl999999999lcccccccccl999a9b999lcccdcccccl999b99a99lccccccccdl999999999lcccccccccl999999a99lccccccdccl","999999999lcccecccccl999999a99lcccccccdcl99999ab55lcccccccccl999a99b99lcccccecccl9b99b9999lcddccccccl999999999lcccccccccl","9999a9999lcccdcccccl999999999lcccccffccl999999aa9lcccccccccl999999aa9lccccffcccl9a9aa9999lcccccccccl9999999b9lcccccddccl","999999999lccccccdccl999559999lcccecccccl999999999lcccccccccl999999999lccccccccel999999999lccccccccdl9999999aalcccccccccl","999999999lcccccccccl999aa9999lcccddccccl999999999lcccccccdcl999999999lccccccccdl999999999lcccccccccl999999999lcccccdcccl","99a999b99lcccffcccel999999999lcccccccccl9aa999999lccdcffcccl999999955lcccccccccl999999999lcddccccccl999999999lcccccccffl","999999a99lccccccccdl999999999lcccccceccl999999999lccccccccdl999999999lcccccccccl9999aa999lcccccccecl999999999lcccccccccl","999999999lcccccccccl999999999lccccccdccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccdcl999999999lcccdcccccl","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","cccccccccl999999999lcecccccccl9999999b9lcccccccccl999999999lcccccccccl9b9999999lcccccccccl999999999lcccccccccl999999999l","cccccddccl999999999lcdccccddcl9999999a9lcccceccccl999999999lcccccccccl9a9999999lcccccccccl999999999lcccccccccl999999999l","ccccccccel999999999lcccccccddl99a999999lccccddcccl999999999lcccccccccl999999999lcccccccccl9999b9955lcccccccccl999b99999l","ccccccccdl99999a999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl9999a9999lcccccccccl999aa9999l","ccccccccdl999999999lcccccccccl999999999lcccccecccl999999b99lcdcccccccl9999aa999lcccceccccl999999a9alcccccccccl99b999999l","cccceccccl999999999lcccccccccl999999999lcccccddccl999999a9alcccccccccl99999999blccccdecccl999999999lcceccccccl99a999999l","ccccdccccl999999999lcccccccccl999999955lccdccccccl99999b999lcccccccccl99999999alccccedccdl999999999lccdccccdcl999999999l","cccccccccl999999955lcccccccccl999999999lcccccccccl99999a999lccccccffcl999999999lccccddcccl999999999lccddcccccl999999999l","cccccccccl999aa9999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl99a999999l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcceccccccl","99999aa99lccccccccel999999999lcccccccccl999999999lcecccccccl999999999lcccccccccl999999999lcccccccccl999999999lccdceccccl","999999999lccccccccdl99a999a99lcdcccccccl999559999lcdcccccccl999999999lcccccccccl999999999lcccccccccl999a99999lccccddcccl","999999999lcccccccccl999999999lcccccccccl9999b9999lcccccccdcl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl","999999999lcccccccccl999a99999lcccccccccl9999aa999lcccccccccl999999999lcecccccecl999999999lceccdccccl999999999lcccccddccl","99999b999lcccccccecl999999999lcccccccccl999999999lcccccccccl999aa9b99lcdcccccddl9b9999b99lcdcccccccl999999999lcccccccccl","9999aaa99lcccccdcdcl999999999lccccccccel99999a999lcccccccccl999999a99lccccdccccl9aa999a99lcccccccccl999999955lcccccccccl","999999999lcccccccdcl999999999lccecccccdl999999999lcccceccccl999999999lcccccdcccl999999999lccccccccdl999aa9999lcccecffccl","999999999lcccccccccl999999999lccddcccccl999999999lccccdcdccl999999999lcccccccccl999999999lcccccccccl999999999lcccdcccccl","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","cccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl999999999lcccccccccl99999b999lcccccccccl999999999l","cccddccccl999999999lcccccccccl99999b99blcccccccccl999999b99lccccccdccl999999999lcccccccccl99999a999lcccccccccl999999999l","cccccceccl999999999lcccccccccl99999a99alcccccceccl999999a9alcccccccccl999999999lcccccccccl999999999lcccccccccl999b9999bl","ccccccddcl999b999aalcccccccccl999999999lccccdddccl999999999lcccccccccl999999999lcccccccccl9999b9999lcecccccccl99955999al","cccccccccl999aa9999lcccccccccl99b9b9999lcccccccccl999999999lccccccccel999955999lccccddcccl9999aa999lcdccdccccl999b99999l","cccccccccl999999999lcccccccccl99aaa9999lcccccceccl999999999lccccccccdl999999999lcccccccccl99aa99999lcccccccccl999a99999l","cccccccccl999999999lcccccceccl999999999lccccccddcl999b99999lcccccccccl999999999lcccccccccl999999999lcccffccccl9999999b9l","cccecccccl999999999lcccffcdccl999999999lcccccccccl99a559999lcccccccccl999b99b99lcccccdcccl999999999lcccccccccl9999999a9l","cccddccccl999999999lccccddcccl999999999lcccccccccl999999999lcccccccccl999a99a99lcccccccccl999999999lcccccccccl999999999l","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll","ihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgilihhgjjhgil","hjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjlhjjgjjhjjl","hjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjlhjjghhhjjl","ggggggggglggggggggglggggggggglggggggggglggggggggglggggggggglggggggggglggggggggglggggggggglggggggggglggggggggglgggggggggl","ihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgilihhjjjjgil","hhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighlhhhjijighl","hhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghlhhhjkkjghl","gggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjgglgggjkkjggl","ihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgilihhjkkjgil","llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"]};
+// 把字符像素数据预渲染成离屏 canvas
+function bakeSprite(spec) {
+  var c = document.createElement('canvas');
+  c.width = spec.w; c.height = spec.h;
+  var x = c.getContext('2d');
+  for (var y = 0; y < spec.h; y++) {
+    var row = spec.d[y];
+    for (var i = 0; i < row.length; i++) {
+      var ch = row.charAt(i);
+      if (ch === '.') continue;
+      // 调色板索引用 0-9a-v 的连续字母表（最多 32 色），不能按 16 进制解析，
+      // 否则 g/h/i... 会 parseInt 成 NaN 导致颜色丢失（曾致地图底部城墙消失）
+      var pi = ch <= '9' ? (ch.charCodeAt(0) - 48) : (ch.charCodeAt(0) - 87);
+      x.fillStyle = spec.p[pi];
+      x.fillRect(i, y, 1, 1);
+    }
+  }
+  return c;
+}
+var SPR = {};
+function bakeAll() {
+  for (var k in SPX) SPR[k] = bakeSprite(SPX[k]);
+  SPR.map = bakeSprite(MAPDATA);          // 120x200 像素单元，绘制时放大到 W x H
+}
 
 // ================= 可调参数 =================
-var N = 20, CS = 30, SIZE = N * CS;
-var GATE_L = 7, GATE_R = 12;               // 刷怪口/终点球门列（含），6 格宽
-var TOP_BAN = 4;                           // 上方禁建行数
-var BOT_ROW = N - 1;                       // 下方终点行
-var MAX_TOWERS = 10, TOTAL_WAVES = 10, START_LIFE = 1000;
-var RANGE = 4;                             // 防御塔攻击半径（格）
-var BOUNCE_R = 1, BOUNCE_MAX = 5;          // 水塔弹射半径、最大次数
-var SPLASH_R = 1;                          // 火塔爆炸半径
+var COLS = 12, ROWS = 17, CS = 30;
+var W = COLS * CS, H = ROWS * CS;
+var GATE_L = 0, GATE_R = COLS - 1;         // 底部终点球门：整行，与地图等宽
+var SPAWN_L = 2, SPAWN_R = COLS - 3;       // 顶部刷怪口：中间8格（列2–9）
+var TOP_BAN = 4;                           // 上方禁建行数（第 0–3 行）
+var BOT_ROW = ROWS - 1;                    // 下方终点行（禁建）
+var TOTAL_WAVES = 10, START_LIFE = 1000;
+// 动态塔上限：第1–3波 5座，第4–6波 6座，第7–9波 8座，第10波 10座。
+// w = 正在进行的波；准备阶段则为即将开始的下一波。
+// 这样第3波进行中仍是5座，第3波一结束（准备第4波）即升到6座；第6波结束升8座，第9波结束升10座。
+var currentRole = 'baizhi';                    // 本局角色：kaigui 开桂 / tiaoqi 跳棋 / baizhi 白纸
+function towerLimitForWave(w) {
+  var base = (w <= 3) ? 5 : (w <= 6) ? 6 : (w <= 9) ? 8 : 10;
+  if (currentRole === 'kaigui') base += 1;     // 开桂：建造上限每档 +1
+  return base;
+}
+function towerLimit() {
+  return towerLimitForWave(running ? wave : wave + 1);
+}
+var RANGE = 5;                             // 防御塔攻击半径（格）
+var BOUNCE_R = 2, BOUNCE_MAX = 5;          // 水塔弹射半径（+1 格）、最大次数
+var SPLASH_R = 2;                          // 火塔爆炸半径（2 格）
 var SPLASH_RATIO = 0.5, BOUNCE_RATIO = 0.5;
-var MULTI_TARGETS = 3;                     // 草塔同时攻击目标数
+var MULTI_TARGETS = 3;                     // 木塔同时攻击目标数
 var ENTER_TIME = 2;                        // 一波怪物需在该秒数内全部进场
 var MIN_SPAWN_GAP = 0.6;                   // 刷怪口内允许出生的最小间距（格）
 var CROWD_W = 0.25;                        // 球门附近同目标怪物的拥挤惩罚（每只）
@@ -107,33 +445,34 @@ var PUSH_STEPS = [
 
 // ================= 数据 =================
 var ELS = ['water', 'fire', 'grass'];
-var EL_NAME = { water: '水', fire: '火', grass: '草' };
+var EL_NAME = { water: '水', fire: '火', grass: '木' };
 var EL_INFO = {
-  water: { color: '#4fc3f7', icon: '🌊' },
-  fire:  { color: '#ff5252', icon: '🔥' },
-  grass: { color: '#66bb6a', icon: '🌿' }
+  water: { color: '#4fc3f7', bg: '#eaf7fe', icon: '🌊' },
+  fire:  { color: '#ff5252', bg: '#fff0f0', icon: '🔥' },
+  grass: { color: '#66bb6a', bg: '#eef8ef', icon: '🌳' }
 };
-// 左边克右边：水克火，火克草，草克水
+// 左边克右边：水克火，火克木，木克水
 var BEATS = { water: 'fire', fire: 'grass', grass: 'water' };
 var TOWER_DEF = {
-  fast:  { name: '快攻', interval: 0.5, dmg: 20 },
-  heavy: { name: '重击', interval: 1.0, dmg: 50 }
+  fast:  { name: '快攻', interval: 0.5, dmg: 22 },
+  heavy: { name: '重击', interval: 1.0, dmg: 55 }
 };
 var MON_DEF = {
-  fast: { speed: 3.0, hp: 60 },
-  slow: { speed: 1.0, hp: 150 }
+  fast: { speed: 3.0, hp: 100 },
+  slow: { speed: 1.0, hp: 300 }
 };
 // 刷怪表：每项为该波各属性数量（每种属性快慢各占一半）
+// 数量曲线配合塔上限阶梯：前三波减半(60)、中段120、7-9波+50%(180)、第10波240
 var WAVES = [
-  { water: 120 },
-  { fire: 120 },
-  { grass: 120 },
+  { water: 60 },
+  { fire: 60 },
+  { grass: 60 },
   { water: 60, fire: 60 },
   { fire: 60, grass: 60 },
   { grass: 60, water: 60 },
-  { water: 60, fire: 30, grass: 30 },
-  { fire: 60, water: 30, grass: 30 },
-  { grass: 60, water: 30, fire: 30 },
+  { water: 90, fire: 45, grass: 45 },
+  { fire: 90, water: 45, grass: 45 },
+  { grass: 90, water: 45, fire: 45 },
   { water: 80, fire: 80, grass: 80 }
 ];
 var DIRS8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -141,7 +480,7 @@ var GATE_COUNT = GATE_R - GATE_L + 1;
 
 function mult(t, m) {
   if (BEATS[t] === m) return 1.5;
-  if (BEATS[m] === t) return 0.6;
+  if (BEATS[m] === t) return 0.5;
   return 1;
 }
 function pushMul(remain) {
@@ -150,10 +489,29 @@ function pushMul(remain) {
   }
   return 1;
 }
+// 每局开局生成一次全 10 波的快慢拆分方案：每系独立、5 的倍数、快慢均非 0。
+// 完全均匀随机：每个合法档位等概率，不偏向任何情况；波动由"重开"自然产生。
+var splitPlan = null;
+function genSplitPlan() {
+  splitPlan = [];
+  for (var w = 1; w <= TOTAL_WAVES; w++) {
+    var spec = WAVES[w - 1], row = {};
+    for (var k in spec) {
+      var total = spec[k];
+      var n = total / 5 - 1;                     // 快怪数可选档位数：5,10,…,total-5
+      var fast = (Math.floor(Math.random() * n) + 1) * 5;   // 各档位等概率
+      row[k] = { fast: fast, slow: total - fast };
+    }
+    splitPlan.push(row);
+  }
+}
 function waveSpec(w) {
-  var spec = WAVES[w - 1], out = [];
+  var spec = WAVES[w - 1], out = [], row = splitPlan && splitPlan[w - 1];
   for (var k in spec) {
-    out.push({ el: k, total: spec[k], fast: spec[k] / 2, slow: spec[k] / 2 });
+    var sp = row && row[k];
+    out.push({ el: k, total: spec[k],
+      fast: sp ? sp.fast : spec[k] / 2,
+      slow: sp ? sp.slow : spec[k] / 2 });
   }
   return out;
 }
@@ -179,59 +537,80 @@ function buildQueue(w) {
 var cv = document.getElementById('map');
 var ctx = cv.getContext('2d');
 var DPR = window.devicePixelRatio || 1;
-cv.width = SIZE * DPR; cv.height = SIZE * DPR;
+cv.width = W * DPR; cv.height = H * DPR;
 ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 function $(id) { return document.getElementById(id); }
 
+// ===== 结算弹窗：胜利剩余生命1:1转得分，胜负场景内弹层展示 =====
+var ROLE_NAME = { kaigui: '开桂', tiaoqi: '跳棋', baizhi: '白纸' };
+function showResult(w) {
+  var box = $('resultModal');
+  box.className = w ? 'win' : 'lose';
+  // 胜利弹窗只留「最终得分」+大数字+所选角色：隐藏标题、转化说明；详情只显示所选角色
+  // 失败弹窗标题改「死了」，详情删掉「坚持到第X波」，同样只显示所选角色
+  document.querySelector('#resultModal .rs-head').style.display = w ? 'none' : 'block';
+  $('rsTitle').textContent = '死了';
+  $('rsScoreLabel').textContent = w ? '最终得分' : '坚守波数';
+  $('rsScore').textContent = w ? String(currentRole === 'baizhi' ? Math.round(life * 1.2) : life) : String(wave);
+  $('rsScoreNote').style.display = 'none';
+  var roleName = ROLE_NAME[currentRole] || currentRole;
+  $('rsDetail').innerHTML = '所选角色 <b>' + roleName + '</b>';
+  box.style.display = 'flex';
+}
+$('rsAgain').onclick = function () { hideBubble(); reset(); };
+
 // ================= 状态 =================
-var towers, monsters, queue, spawnAcc, waveTotal, wave, running, over, won, life, mode, sel, hover;
+var towers, monsters, queue, spawnAcc, waveTotal, wave, running, over, won, life, sel, hover;
 var floats, effects, towerMap, fields, layoutVer = 0;
 
-function idx(c, r) { return r * N + c; }
-function inB(c, r) { return c >= 0 && r >= 0 && c < N && r < N; }
+function idx(c, r) { return r * COLS + c; }
+function inB(c, r) { return c >= 0 && r >= 0 && c < COLS && r < ROWS; }
 function inGate(c) { return c >= GATE_L && c <= GATE_R; }
 function banned(c, r) { return r < TOP_BAN || r === BOT_ROW; }
 function towerAt(c, r) { return inB(c, r) && !!towerMap[idx(c, r)]; }
+function freeAt(x, y) { return !towerAt(Math.floor(x), Math.floor(y)); }
 
 function reset() {
+  genSplitPlan();                                // 每局重开都重新抽取全 10 波快慢方案
   towers = []; monsters = []; queue = []; spawnAcc = 0; waveTotal = 0;
   wave = 0; running = false; over = false; won = false;
-  life = START_LIFE; mode = 'build'; floats = []; effects = []; hover = null;
-  towerMap = new Array(N * N).fill(null);
+  life = START_LIFE; floats = []; effects = []; hover = null;
+  towerMap = new Array(COLS * ROWS).fill(null);
   rebuildField();
-  setMsg('选择防御塔后点击地块建造。准备好后点击“开始”进行第 1 波。');
+  $('resultModal').style.display = 'none';
+  $('resultModal').className = '';
+  setMsg('准备中 · 点击“开启下一波”开始');
   updateUI();
 }
 
 // ================= 寻路 =================
-// 八方向移动；斜向不能从两座塔的对角缝隙穿过。
-// 为每个球门格各计算一张距离场，怪物可选择任意一个球门格作为目标。
+// 八方向移动；斜向不能从两座塔的对角缝隙穿过。防御塔为不可通行的障碍。
 function canDiag(c, r, dc, dr) {
   return !(towerAt(c + dc, r) && towerAt(c, r + dr));
 }
 
+// 从某个球门格出发计算全图距离（塔所在格不可通行，记为无穷大）
 function dijkstraFrom(gc) {
   var INF = 1e9;
-  var dist = new Array(N * N).fill(INF);
-  var done = new Array(N * N).fill(false);
+  var dist = new Array(COLS * ROWS).fill(INF);
+  var done = new Array(COLS * ROWS).fill(false);
   dist[idx(gc, BOT_ROW)] = 0;
   while (true) {
     var u = -1, best = INF;
-    for (var i = 0; i < N * N; i++) {
+    for (var i = 0; i < COLS * ROWS; i++) {
       if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
     }
     if (u < 0) break;
     done[u] = true;
-    var c = u % N, r = Math.floor(u / N);
+    var c = u % COLS, r = Math.floor(u / COLS);
     for (var k = 0; k < DIRS8.length; k++) {
       var dc = DIRS8[k][0], dr = DIRS8[k][1];
       var nc = c + dc, nr = r + dr;
       if (!inB(nc, nr)) continue;
       var v = idx(nc, nr);
-      if (done[v]) continue;
+      if (done[v] || towerMap[v]) continue;
       if (dc && dr && !canDiag(c, r, dc, dr)) continue;
-      var base = (dc && dr) ? SQ2 : 1;
-      var cost = base + (towerMap[v] ? 1000 : 0);   // 穿塔代价极高，仅在无路可走时才会发生
+      var cost = (dc && dr) ? SQ2 : 1;
       if (best + cost < dist[v]) dist[v] = best + cost;
     }
   }
@@ -242,6 +621,34 @@ function rebuildField() {
   layoutVer++;
   fields = [];
   for (var k = 0; k < GATE_COUNT; k++) fields.push(dijkstraFrom(GATE_L + k));
+}
+
+// 检查刷怪口与终点之间是否仍有通路（用于禁止完全封路）
+function pathOpen() {
+  var seen = new Array(COLS * ROWS).fill(false);
+  var q = [];
+  for (var c = SPAWN_L; c <= SPAWN_R; c++) {
+    if (towerMap[idx(c, 0)]) continue;
+    seen[idx(c, 0)] = true;
+    q.push([c, 0]);
+  }
+  var head = 0;
+  while (head < q.length) {
+    var cur = q[head++];
+    var x = cur[0], y = cur[1];
+    if (y === BOT_ROW) return true;
+    for (var k = 0; k < DIRS8.length; k++) {
+      var dc = DIRS8[k][0], dr = DIRS8[k][1];
+      var nc = x + dc, nr = y + dr;
+      if (!inB(nc, nr)) continue;
+      var v = idx(nc, nr);
+      if (seen[v] || towerMap[v]) continue;
+      if (dc && dr && !canDiag(x, y, dc, dr)) continue;
+      seen[v] = true;
+      q.push([nc, nr]);
+    }
+  }
+  return false;
 }
 
 // 两点之间是否没有防御塔阻挡（直线可达）
@@ -256,7 +663,7 @@ function lineClear(x1, y1, x2, y2) {
   return true;
 }
 
-// 按当前距离场，选择下一步要走的格子（没有更优格子则返回 null）
+// 按当前距离场，选择下一步要走的格子
 function nextStep(m) {
   var F = fields[m.tgt];
   var c = Math.floor(m.x), r = Math.floor(m.y);
@@ -288,20 +695,53 @@ function chooseTarget(m) {
   m.tgt = bk;
   m.tv = layoutVer;
 }
+
+// 方案A 视线拉直：沿距离场向前探测，找最远的直线可达点
+// 让怪物朝该方向连续前进，不再逐格吸附到格心，消除折线顿挫
+function lookAhead(m) {
+  var F = fields[m.tgt];
+  var c = Math.floor(m.x), r = Math.floor(m.y);
+  var best = null, bestF = F[idx(c, r)];
+  if (bestF >= 1e9) return null;
+  var cc = c, rr = r;
+  for (var step = 0; step < 6; step++) {
+    var nb = null, nf = bestF;
+    for (var k = 0; k < DIRS8.length; k++) {
+      var dc = DIRS8[k][0], dr = DIRS8[k][1];
+      var nc = cc + dc, nr = rr + dr;
+      if (!inB(nc, nr)) continue;
+      if (dc && dr && !canDiag(cc, rr, dc, dr)) continue;
+      var v = F[idx(nc, nr)];
+      if (v < nf - 1e-9) { nf = v; nb = [nc, nr]; }
+    }
+    if (!nb) break;
+    cc = nb[0]; rr = nb[1];
+    if (!lineClear(m.x, m.y, cc + .5, rr + .5)) break;   // 视线被塔挡住，更远的点也不可达
+    best = [cc + .5, rr + .5]; bestF = nf;
+  }
+  return best;
+}
+
 // ================= 防御塔 =================
 function canBuild(c, r) {
   if (!inB(c, r)) return '超出地图';
   if (banned(c, r)) return '该区域禁止建造';
   if (towerMap[idx(c, r)]) return '此处已有防御塔';
-  if (towers.length >= MAX_TOWERS) return '防御塔已达上限 ' + MAX_TOWERS + ' 座，请先拆除一座';
+  var lim = towerLimit();
+  if (towers.length >= lim) return '当前阶段防御塔已达上限 ' + lim + ' 座，请先拆除一座或等待上限提升';
   for (var i = 0; i < monsters.length; i++) {
     if (Math.floor(monsters[i].x) === c && Math.floor(monsters[i].y) === r) return '怪物所在位置不能建造';
   }
+  // 试探性放置，若会完全封死通路则禁止建造
+  towerMap[idx(c, r)] = { fake: true };
+  var ok = pathOpen();
+  towerMap[idx(c, r)] = null;
+  if (!ok) return '不能完全封死通路';
   return null;
 }
 
 function addTower(c, r) {
-  var t = { c: c, r: r, el: sel.el, ver: sel.ver, def: TOWER_DEF[sel.ver], cd: 0 };
+  var t = { c: c, r: r, el: sel.el, ver: sel.ver, def: TOWER_DEF[sel.ver], cd: 0, atkCount: 0 };
   towers.push(t);
   towerMap[idx(c, r)] = t;
   rebuildField();
@@ -313,19 +753,66 @@ function removeTower(t) {
   rebuildField();
 }
 
+var bubbleTower = null;
+
+function hideBubble() {
+  bubbleTower = null;
+  $('bubble').style.display = 'none';
+}
+
+// 点击已有防御塔：在塔旁弹出信息气泡（可拆除）
+function showBubble(t) {
+  bubbleTower = t;
+  var b = $('bubble');
+  var info = EL_INFO[t.el];
+  var big = t.ver === 'heavy';
+  var objName = (t.el === 'water' ? (big ? '大喷泉' : '小喷泉') :
+                 t.el === 'fire'  ? (big ? '大火山' : '小火山') :
+                                    (big ? '大森林' : '小森林'));
+  b.innerHTML =
+    '<div class="b-hd" style="color:' + info.color + '">' + info.icon + ' ' + EL_NAME[t.el] + '系 · ' + objName + '</div>' +
+    '<div class="b-st">伤害' + t.def.dmg + '/攻速' + t.def.interval + '</div>' +
+    '<button class="b-del" id="bubbleDel">拆除</button>';
+  $('bubbleDel').onclick = function (e) {
+    e.stopPropagation();
+    removeTower(t);
+    hideBubble();
+    setMsg('已拆除 ' + EL_NAME[t.el] + '·' + objName + '（不返还资源）');
+    updateUI();
+  };
+  // 定位：相对 #leftcol，放在所点格子的右上角附近，避免超出地图
+  var cvRect = cv.getBoundingClientRect();
+  var colRect = $('leftcol').getBoundingClientRect();
+  var px = (t.c + 0.5) / COLS * cvRect.width + (cvRect.left - colRect.left);
+  var py = (t.r + 0.5) / ROWS * cvRect.height + (cvRect.top - colRect.top);
+  b.style.display = 'block';
+  var bw = b.offsetWidth, bh = b.offsetHeight;
+  var left = px + 10, top = py - bh / 2;
+  if (left + bw > colRect.width - 2) left = px - bw - 10;   // 右侧放不下则翻到左边
+  if (left < 2) left = 2;
+  if (top < 2) top = 2;
+  if (top + bh > colRect.height - 2) top = colRect.height - bh - 2;
+  b.style.left = left + 'px';
+  b.style.top = top + 'px';
+}
+
 function onCellClick(c, r) {
   if (!inB(c, r) || over) return;
-  if (mode === 'demolish') {
-    var t = towerMap[idx(c, r)];
-    if (t) { removeTower(t); setMsg('已拆除防御塔（不返还资源）'); }
-    else setMsg('这里没有防御塔');
-  } else {
-    var err = canBuild(c, r);
-    if (err) setMsg(err);
-    else {
-      addTower(c, r);
-      setMsg('已建造 ' + EL_NAME[sel.el] + '·' + TOWER_DEF[sel.ver].name + '塔（' + towers.length + '/' + MAX_TOWERS + '）');
-    }
+  var t = towerMap[idx(c, r)];
+  if (t) {
+    // 点击已有防御塔：取消卡牌待建造状态，只弹气泡（可拆除）
+    sel = null;
+    showBubble(t);
+    updateUI();
+    return;
+  }
+  hideBubble();
+  if (!sel) { setMsg('请先点击下方卡牌选择防御塔'); updateUI(); return; }
+  var err = canBuild(c, r);
+  if (err) setMsg(err);
+  else {
+    addTower(c, r);
+    setMsg('已建造 ' + EL_NAME[sel.el] + '·' + TOWER_DEF[sel.ver].name + '塔（' + towers.length + '/' + towerLimit() + '）');
   }
   updateUI();
 }
@@ -342,11 +829,11 @@ function startWave() {
   updateUI();
 }
 
-// 尝试让排队区的一只怪物穿过刷怪口进场
+// 尝试让排队区的一只怪物穿过刷怪口进场（顶部中间刷怪口，宽 8 格）
 function tryEnter() {
-  var span = GATE_R - GATE_L;
+  var span = SPAWN_R - SPAWN_L + 1;
   for (var attempt = 0; attempt < 3; attempt++) {
-    var sx = GATE_L + 0.5 + Math.random() * span;
+    var sx = SPAWN_L + Math.random() * span;
     var ok = true;
     for (var j = 0; j < monsters.length; j++) {
       if (Math.hypot(monsters[j].x - sx, monsters[j].y - 0.5) < MIN_SPAWN_GAP) { ok = false; break; }
@@ -375,24 +862,17 @@ function enterQueue(dt) {
 
 // 怪物移动：
 // 1. 直线可达球门目标时直接朝目标走；
-// 2. 直线被塔阻挡时，沿距离场连续前进；
+// 2. 直线被塔阻挡时，沿距离场连续前进（防御塔为障碍，只绕行，不破坏）；
 // 3. 只有在阻挡且塔布局发生变化后，才重新评估球门目标。
 function moveMonsters(dt) {
   for (var i = 0; i < monsters.length; i++) {
     var m = monsters[i];
     if (m.dead) continue;
-    var c = Math.floor(m.x), r = Math.floor(m.y);
-    if (r >= BOT_ROW && inGate(c)) {
+    if (Math.floor(m.y) >= BOT_ROW) {
       m.dead = true;
       life--;
       floats.push({ x: m.x, y: m.y, text: '-1', color: '#ff5252', life: 0.8, max: 0.8 });
       continue;
-    }
-    var tw = towerMap[idx(c, r)];
-    if (tw) {
-      removeTower(tw);
-      effects.push({ kind: 'ring', x: (c + .5) * CS, y: (r + .5) * CS, r: CS, color: '#ff8a65', life: .4, max: .4 });
-      setMsg('防御塔被怪物破坏！');
     }
 
     var tx = GATE_L + m.tgt + .5, ty = BOT_ROW + .5;
@@ -405,9 +885,15 @@ function moveMonsters(dt) {
     if (lineClear(m.x, m.y, tx, ty)) {
       gx = tx; gy = ty;
     } else {
-      var nb = nextStep(m);
-      if (!nb) continue;
-      gx = nb[0] + .5; gy = nb[1] + .5;
+      var la = lookAhead(m);
+      if (la) {
+        var ddx = la[0] - m.x, ddy = la[1] - m.y, dd = Math.hypot(ddx, ddy);
+        gx = m.x + ddx / dd * 10; gy = m.y + ddy / dd * 10;   // 朝视线方向连续前进，不吸附格心
+      } else {
+        var nb = nextStep(m);
+        if (!nb) continue;
+        gx = nb[0] + .5; gy = nb[1] + .5;
+      }
     }
 
     var dx = gx - m.x, dy = gy - m.y, d = Math.hypot(dx, dy), step = m.speed * dt;
@@ -417,6 +903,7 @@ function moveMonsters(dt) {
 }
 
 // 怪物互相推挤；推挤力随本波剩余未进场数量阶梯增强（全场生效）
+// 怪物不会被推入防御塔所在格
 function separate() {
   var minD = 0.7;
   var mul = pushMul(queue.length);
@@ -430,13 +917,15 @@ function separate() {
       if (d >= minD) continue;
       if (d < 1e-4) { dx = Math.random() - .5; dy = Math.random() - .5; d = Math.hypot(dx, dy); }
       var push = (minD - d) / 2 * mul, ux = dx / d, uy = dy / d;
-      a.x -= ux * push; a.y -= uy * push;
-      b.x += ux * push; b.y += uy * push;
+      var ax = a.x - ux * push, ay = a.y - uy * push;
+      var bx = b.x + ux * push, by = b.y + uy * push;
+      if (freeAt(ax, ay)) { a.x = ax; a.y = ay; }
+      if (freeAt(bx, by)) { b.x = bx; b.y = by; }
     }
   }
   for (var k = 0; k < monsters.length; k++) {
-    monsters[k].x = Math.min(N - .2, Math.max(.2, monsters[k].x));
-    monsters[k].y = Math.min(N - .2, Math.max(.2, monsters[k].y));
+    monsters[k].x = Math.min(COLS - .2, Math.max(.2, monsters[k].x));
+    monsters[k].y = Math.min(ROWS - .2, Math.max(.2, monsters[k].y));
   }
 }
 
@@ -446,11 +935,76 @@ function hitM(m, dmg) {
   floats.push({ x: m.x, y: m.y - .4, text: String(Math.round(dmg)), color: '#fff', life: .6, max: .6 });
 }
 
+// 像素弹道特效：方案B 水系=首目标水柱+弹射小水花；陨石带尾焰；叶片追踪
 function line(a, b, color) {
-  effects.push({ kind: 'line', x1: a.x * CS, y1: a.y * CS, x2: b.x * CS, y2: b.y * CS, color: color, life: .3, max: .3 });
+  effects.push({ kind: 'line', x1: a.x * CS, y1: a.y * CS, x2: b.x * CS, y2: b.y * CS, color: color, life: .22, max: .22 });
+}
+function fxMeteor(a, b) {   // 火山：陨石从塔飞向目标
+  effects.push({ kind: 'meteor', x1: a.x * CS, y1: a.y * CS, x2: b.x * CS, y2: b.y * CS, life: .3, max: .3 });
+}
+function fxBurst(b) {       // 陨石命中迸射火花
+  effects.push({ kind: 'burst', x: b.x * CS, y: b.y * CS, life: .25, max: .25 });
+}
+function fxJet(b) {         // 喷泉：目标脚下地面涌出水柱（方案B）
+  effects.push({ kind: 'jet', x: b.x * CS, y: b.y * CS, life: .32, max: .32 });
+}
+function fxSplash(b) {      // 弹射目标溅起小水花
+  effects.push({ kind: 'splash', x: b.x * CS, y: b.y * CS, life: .25, max: .25 });
+}
+function fxLeaf(a, b) {     // 森林：叶片飞向目标
+  effects.push({ kind: 'leaf', x1: a.x * CS, y1: a.y * CS, x2: b.x * CS, y2: b.y * CS, life: .26, max: .26 });
 }
 
 function distTo(m, x, y) { return Math.hypot(m.x - x, m.y - y); }
+
+// ===== 跳棋角色：塔每攻击 3 次向下（球门方向）整退 2 格 =====
+// 只有越界/地形/其他塔才是阻挡（原地不动且计数作废）；怪物不再阻挡，改为被挤开让路。
+function tiaoqiMaybeRetreat(t) {
+  if (currentRole !== 'tiaoqi') return;
+  t.atkCount = (t.atkCount || 0) + 1;
+  if (t.atkCount < 3) return;
+  // 下方 2 格 (t.r+1 .. t.r+2)：仅检查越界/地形/其他塔，怪物交给 shoveMonsterAside 挤开
+  for (var k = 1; k <= 2; k++) {
+    var nr = t.r + k;
+    if (!inB(t.c, nr) || banned(t.c, nr) || towerMap[idx(t.c, nr)]) {
+      t.atkCount = 0;   // 被挡：计数作废，重数
+      return;
+    }
+  }
+  // 把下落路径上的怪物挤到就近的相邻空列，然后整退 2 格
+  for (var k = 1; k <= 2; k++) {
+    var nr = t.r + k;
+    for (var i = 0; i < monsters.length; i++) {
+      var m = monsters[i];
+      if (m.dead || Math.floor(m.x) !== t.c || Math.floor(m.y) !== nr) continue;
+      shoveMonsterAside(m, t.c, nr, t.r);
+    }
+  }
+  var fromR = t.r;
+  towerMap[idx(t.c, t.r)] = null;
+  t.r += 2;
+  towerMap[idx(t.c, t.r)] = t;
+  t.anim = { from: fromR, to: t.r, t: 0, dur: 0.42 };   // 残影下移动画（纯视觉，逻辑已就位）
+  t.atkCount = 0;
+  rebuildField();
+  hideBubble();
+}
+
+// 把挡在塔下落路径上的怪物挤开：优先挤到就近可通行的相邻空列；
+// 两侧都被塔/地形/边界堵死时，挤回塔腾出的原格（在塔上方，安全且不会漏球门）。
+function shoveMonsterAside(m, c, r, oldR) {
+  function passable(cc) { return inB(cc, r) && !banned(cc, r) && !towerMap[idx(cc, r)]; }
+  var left = c - 1, right = c + 1;
+  var canL = passable(left), canR = passable(right);
+  if (canL || canR) {
+    var goLeft = canL && (!canR || Math.abs(m.x - (left + .5)) <= Math.abs(m.x - (right + .5)));
+    m.x = (goLeft ? left : right) + .5;
+    m.y = r + .5;
+  } else {
+    m.x = c + .5;
+    m.y = oldR + .5;
+  }
+}
 
 function attack(dt) {
   for (var i = 0; i < towers.length; i++) {
@@ -462,6 +1016,7 @@ function attack(dt) {
     list.sort(function (a, b) { return distTo(a, cx, cy) - distTo(b, cx, cy); });
     if (!list.length) continue;
     t.cd = t.def.interval;
+    tiaoqiMaybeRetreat(t);                         // 跳棋：每 3 次开火后退 2 格
     var base = t.def.dmg;
     var tc = { x: cx, y: cy };
     var color = EL_INFO[t.el].color;
@@ -470,7 +1025,7 @@ function attack(dt) {
       var first = list[0];
       var d0 = base * mult(t.el, first.el);
       hitM(first, d0);
-      line(tc, first, color);
+      fxJet(first);                                  // 首目标脚下涌出大水柱
       var used = [first];
       var cur = first;
       for (var k = 0; k < BOUNCE_MAX; k++) {
@@ -484,14 +1039,14 @@ function attack(dt) {
         if (!nxt) break;
         used.push(nxt);
         hitM(nxt, d0 * BOUNCE_RATIO);
-        line(cur, nxt, color);
+        fxSplash(nxt);                               // 后续弹射目标溅起小水花
         cur = nxt;
       }
     } else if (t.el === 'fire') {
       var f1 = list[0];
       hitM(f1, base * mult(t.el, f1.el));
-      line(tc, f1, color);
-      effects.push({ kind: 'ring', x: f1.x * CS, y: f1.y * CS, r: SPLASH_R * CS, color: color, life: .3, max: .3 });
+      fxMeteor(tc, f1);
+      fxBurst(f1);
       for (var p = 0; p < monsters.length; p++) {
         var mm = monsters[p];
         if (mm === f1 || mm.dead) continue;
@@ -501,7 +1056,7 @@ function attack(dt) {
       var n = Math.min(MULTI_TARGETS, list.length);
       for (var q = 0; q < n; q++) {
         hitM(list[q], base * mult(t.el, list[q].el));
-        line(tc, list[q], color);
+        fxLeaf(tc, list[q]);
       }
     }
   }
@@ -518,13 +1073,19 @@ function update(dt) {
   if (life <= 0) {
     over = true; won = false; running = false; queue = [];
     setMsg('城池失守！坚持到了第 ' + wave + ' 波');
+    showResult(false);
   } else if (running && !queue.length && !monsters.length) {
     running = false;
     if (wave >= TOTAL_WAVES) {
       over = true; won = true;
       setMsg('胜利！全部 ' + TOTAL_WAVES + ' 波守住了，剩余生命 ' + life);
+      showResult(true);
     } else {
-      setMsg('第 ' + wave + ' 波结束，点击“开始”进行第 ' + (wave + 1) + ' 波');
+      var oldLim = towerLimitForWave(wave), nextLim = towerLimitForWave(wave + 1);
+      var s = '第 ' + wave + ' 波结束，点击“开始”进行第 ' + (wave + 1) + ' 波';
+      if (nextLim > oldLim) s += '！防御塔上限提升至 ' + nextLim + ' 座，可继续建造';
+      setMsg(s);
+      updateUI();   // 上限变化时立即刷新计数，不等 0.2 秒轮询
     }
   }
 }
@@ -532,81 +1093,147 @@ function update(dt) {
 function tickFx(dt) {
   for (var i = 0; i < floats.length; i++) { floats[i].y -= 20 * dt; floats[i].life -= dt; }
   for (var j = 0; j < effects.length; j++) effects[j].life -= dt;
+  for (var a = 0; a < towers.length; a++) {
+    if (towers[a].anim) {
+      towers[a].anim.t += dt;
+      if (towers[a].anim.t >= towers[a].anim.dur) towers[a].anim = null;
+    }
+  }
   floats = floats.filter(function (f) { return f.life > 0; });
   effects = effects.filter(function (e) { return e.life > 0; });
 }
 
 // ================= 绘制 =================
+function towerSpriteKey(el, ver) {
+  var p = el === 'water' ? 'f' : (el === 'fire' ? 'v' : 'g');
+  return 't_' + p + (ver === 'fast' ? '1' : '2');
+}
 function drawTower(t) {
-  var cx = (t.c + .5) * CS, cy = (t.r + .5) * CS, col = EL_INFO[t.el].color;
-  if (t.ver === 'fast') {
-    ctx.fillStyle = '#222';
-    ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
-  } else {
-    ctx.fillStyle = '#ffd54f';
-    ctx.fillRect(cx - 12, cy - 12, 24, 24);
-    ctx.fillStyle = col;
-    ctx.fillRect(cx - 9, cy - 9, 18, 18);
+  // 透明贴地：去掉白色底座与硬边框，让像素精灵直接立在场景上，透明区域透出草地
+  var img = SPR[towerSpriteKey(t.el, t.ver)];
+  var drawR = t.r;
+  if (t.anim) {
+    // 缓动插值：easeOutCubic，起步快、落位稳，避免瞬移的突兀感
+    var p = Math.min(1, t.anim.t / t.anim.dur);
+    var e = 1 - Math.pow(1 - p, 3);
+    drawR = t.anim.from + (t.anim.to - t.anim.from) * e;
+    // 残影：在已经走过的每个整格中心留一个淡出的塔影，清楚标示"从哪跳下来"
+    for (var g = 0; g < t.anim.to - t.anim.from; g++) {
+      var gr = t.anim.from + g;
+      if (gr + 0.35 > drawR) continue;                 // 本体还没越过此格，不留影
+      var gy = (gr + .5) * CS;
+      ctx.globalAlpha = (0.40 - g * 0.13) * (1 - p * 0.55);
+      if (ctx.globalAlpha > 0) ctx.drawImage(img, (t.c + .5) * CS - 15, gy - 15, 30, 30);
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = '#111';
-  ctx.font = 'bold 12px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(EL_NAME[t.el], cx, cy + 1);
+  var cx = (t.c + .5) * CS, cy = (drawR + .5) * CS;
+  // 底部淡投影，强化“物体落在地面”的立体感
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + 12, 10, 3, 0, 0, Math.PI * 2); ctx.fill();
+  // 精灵本体（数据自带透明底），快攻/重击靠图案大小区分
+  ctx.drawImage(img, cx - 15, cy - 15, 30, 30);
 }
 
-function drawRange(c, r) {
+// #rrggbb → rgba(...)，用于给射程预览上色
+function hexA(hex, a) {
+  var n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+function drawRange(c, r, fill) {
+  var cx = (c + .5) * CS, cy = (r + .5) * CS;
+  if (fill) {                                    // 待建造预览：填充整个射程覆盖面积
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.arc(cx, cy, RANGE * CS, 0, Math.PI * 2); ctx.fill();
+  }
   ctx.strokeStyle = 'rgba(255,255,255,.6)';
   ctx.setLineDash([5, 4]);
   ctx.beginPath();
-  ctx.arc((c + .5) * CS, (r + .5) * CS, RANGE * CS, 0, Math.PI * 2);
+  ctx.arc(cx, cy, RANGE * CS, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
 function draw() {
-  ctx.clearRect(0, 0, SIZE, SIZE);
+  ctx.clearRect(0, 0, W, H);
 
-  for (var r = 0; r < N; r++) {
-    for (var c = 0; c < N; c++) {
-      var col;
-      if (r === 0 && inGate(c)) col = '#c49a3a';
-      else if (r === BOT_ROW && inGate(c)) col = '#b71c1c';
-      else if (r < TOP_BAN) col = '#2b2b2b';
-      else if (r === BOT_ROW) col = '#3a2a2a';
-      else col = (c + r) % 2 ? '#3d6b37' : '#46794a';
-      ctx.fillStyle = col;
-      ctx.fillRect(c * CS, r * CS, CS, CS);
-      ctx.strokeStyle = 'rgba(0,0,0,.18)';
-      ctx.strokeRect(c * CS + .5, r * CS + .5, CS - 1, CS - 1);
+  // 像素地图：120x200 单元放大到 W x H，硬边不抗锯齿
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(SPR.map, 0, 0, W, H);
+  // ===== 场景内文本：纯文字 + 透明背景，绘制在「场景之上 / 怪物之下」=====
+  // 说明：本段位于 drawImage(SPR.map) 之后、towers/monsters 循环之前，
+  //      故文字印在地面格上，怪物与塔经过时会自然覆盖文字。
+  ctx.textBaseline = 'middle';
+  // 顶部禁建区第 1–3 行（第 0 行是刷怪口，避开）：三个全局数值直接写在格子上，居左
+  // 文字取底部城堡的蛋黄色（#FFB300），与浅绿地面成暖冷反转；字距收紧
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 15px "Courier New", monospace';
+  ctx.letterSpacing = '-1px';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,250,240,.92)';
+  ctx.strokeText('生命 ' + life, 12, 1.5 * CS);
+  ctx.strokeText('波次 ' + wave + '/' + TOTAL_WAVES, 12, 2.5 * CS);
+  ctx.strokeText('防御塔 ' + towers.length + '/' + towerLimit(), 12, 3.5 * CS);
+  ctx.fillStyle = 'rgba(230,81,0,1)';
+  ctx.fillText('生命 ' + life, 12, 1.5 * CS);
+  ctx.fillText('波次 ' + wave + '/' + TOTAL_WAVES, 12, 2.5 * CS);
+  ctx.fillText('防御塔 ' + towers.length + '/' + towerLimit(), 12, 3.5 * CS);
+  // 场地正中央（原元³防守位置）：下一波预告（标题 + 每系一行），居中
+  var pvSpecWave = 0;
+  if (running) pvSpecWave = wave;
+  else if (wave < TOTAL_WAVES) pvSpecWave = wave + 1;
+  if (pvSpecWave) {
+    var pvSpecs = waveSpec(pvSpecWave);
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,250,240,.92)';
+    // 标题：落在第 6 行垂直中心（整体上移两行，与左侧状态同一套行基准）
+    ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.letterSpacing = '0px';
+    ctx.strokeText('下一波预告', W / 2, 6.5 * CS);
+    ctx.fillStyle = 'rgba(74,58,44,.55)';
+    ctx.fillText('下一波预告', W / 2, 6.5 * CS);
+    // 每系一行（系色 + 白描边）
+    ctx.font = 'bold 14px "Courier New", monospace';
+    ctx.letterSpacing = '-.5px';
+    for (var pi = 0; pi < pvSpecs.length; pi++) {
+      var ps = pvSpecs[pi];
+      var ptxt = EL_NAME[ps.el] + ps.total + ' 快' + ps.fast + '/慢' + ps.slow;
+      var py = (7.5 + pi) * CS;   // 第 7/8/9 行（整体上移两行）
+      ctx.strokeText(ptxt, W / 2, py);
+      ctx.fillStyle = EL_INFO[ps.el].color;
+      ctx.fillText(ptxt, W / 2, py);
     }
+    ctx.letterSpacing = '0px';
   }
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 13px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('↓ 刷怪口 ↓', SIZE / 2, CS / 2);
-  ctx.fillText('★ 终点 ★', SIZE / 2, SIZE - CS / 2);
+  // 底部球门上面那行（第15行）最右侧：游戏名 + 版本并排一行
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(74,58,44,.38)';
+  ctx.font = 'bold 22px "Courier New", monospace';
+  ctx.letterSpacing = '-1px';
+  ctx.fillText('元³防守 v' + VERSION, W - 12, 15.5 * CS);
+  ctx.letterSpacing = '0px';  // 重置，避免影响后续浮动文字/结束画面
 
   if (hover && !over) {
     var ht = towerMap[idx(hover.c, hover.r)];
     if (ht) {
-      drawRange(hover.c, hover.r);
-    } else if (mode === 'build') {
+      drawRange(hover.c, hover.r);                 // 悬停已有塔：显示其射程
+    } else if (sel) {                              // 未选卡时不显示任何建造预览
       if (canBuild(hover.c, hover.r)) {
         ctx.fillStyle = 'rgba(255,0,0,.3)';
         ctx.fillRect(hover.c * CS, hover.r * CS, CS, CS);
       } else {
-        drawRange(hover.c, hover.r);
-        ctx.globalAlpha = .5;
+        // 待建造：用选中塔的元素色填充整个攻击覆盖范围，再叠虚线边界与半透明塔
+        var col = EL_INFO[sel.el].color;
+        drawRange(hover.c, hover.r, hexA(col, .14));
+        ctx.strokeStyle = hexA(col, .85);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc((hover.c + .5) * CS, (hover.r + .5) * CS, RANGE * CS, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 1;
+        ctx.globalAlpha = .55;
         drawTower({ c: hover.c, r: hover.r, el: sel.el, ver: sel.ver });
         ctx.globalAlpha = 1;
       }
-    }
-    if (ht && mode === 'demolish') {
-      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
-      ctx.strokeRect(hover.c * CS + 2, hover.r * CS + 2, CS - 4, CS - 4);
-      ctx.lineWidth = 1;
     }
   }
 
@@ -614,56 +1241,92 @@ function draw() {
 
   for (var j = 0; j < monsters.length; j++) {
     var m = monsters[j];
-    var R = m.type === 'fast' ? 8 : 12;
-    var x = m.x * CS, y = m.y * CS, mc = EL_INFO[m.el].color;
-    ctx.fillStyle = 'rgba(0,0,0,.35)';
-    ctx.beginPath(); ctx.arc(x + 2, y + 3, R, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = mc;
-    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#111'; ctx.lineWidth = m.type === 'slow' ? 3 : 2; ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.fillStyle = '#111';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(EL_NAME[m.el], x, y + 1);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - R, y - R - 7, R * 2, 4);
-    ctx.fillStyle = '#66ff66';
-    ctx.fillRect(x - R, y - R - 7, R * 2 * Math.max(0, m.hp / m.maxHp), 4);
+    var big = m.type === 'slow';
+    var size = big ? 30 : 24;
+    var x = m.x * CS, y = m.y * CS;
+    // 像素阴影
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath(); ctx.ellipse(x + 2, y + size * 0.35, size * 0.32, size * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+    var key = 'm_' + m.el + '_' + (big ? 'l' : 's');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(SPR[key], x - size / 2, y - size / 2, size, size);
+    // 血条
+    var bw = big ? 30 : 24;
+    ctx.fillStyle = 'rgba(0,0,0,.75)';
+    ctx.fillRect(x - bw / 2, y - size / 2 - 7, bw, 4);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(x - bw / 2, y - size / 2 - 7, bw * Math.max(0, m.hp / m.maxHp), 4);
   }
 
   for (var k = 0; k < effects.length; k++) {
     var e = effects[k];
-    ctx.globalAlpha = Math.max(0, e.life / e.max);
-    ctx.strokeStyle = e.color; ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (e.kind === 'line') { ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); }
-    else ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 1;
+    var t = 1 - e.life / e.max;                        // 进度 0→1
+    ctx.globalAlpha = Math.min(1, e.life / e.max * 1.6);
+    ctx.imageSmoothingEnabled = false;
+    if (e.kind === 'meteor') {
+      // 火山：陨石沿抛物线飞向目标，尾焰在后（无轨迹辅助线）
+      var mx = e.x1 + (e.x2 - e.x1) * t;
+      var my = e.y1 + (e.y2 - e.y1) * t - Math.sin(t * Math.PI) * 12;
+      var ang = Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
+      ctx.save();
+      ctx.translate(mx, my); ctx.rotate(ang);
+      ctx.drawImage(SPR.fx_meteor, -24, -10, 48, 20);
+      ctx.restore();
+    } else if (e.kind === 'burst') {
+      // 陨石命中：迸射火花
+      ctx.save(); ctx.translate(e.x, e.y);
+      ctx.fillStyle = '#F9A825';
+      var rr = 2 + t * 9;
+      var dirs = [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]];
+      for (var d2 = 0; d2 < dirs.length; d2++) {
+        ctx.fillRect(dirs[d2][0] * rr - 2, dirs[d2][1] * rr - 2, 4, 4);
+      }
+      ctx.restore();
+    } else if (e.kind === 'jet') {
+      // 喷泉：目标脚下地面裂开，水柱自下而上贯穿（方案B）
+      var iw = 48, ih = 32;
+      var reveal = ih * Math.min(1, t * 2.4);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(e.x - iw / 2, e.y + 6 - reveal, iw, reveal);
+      ctx.clip();
+      ctx.drawImage(SPR.fx_waterjet, e.x - iw / 2, e.y + 6 - ih, iw, ih);
+      ctx.restore();
+    } else if (e.kind === 'splash') {
+      // 弹射目标：溅起小水花
+      ctx.save(); ctx.translate(e.x, e.y);
+      var sr = 3 + t * 8;
+      ctx.fillStyle = '#85B7EB';
+      ctx.fillRect(-sr, -1.5, sr * 2, 3);
+      ctx.fillStyle = '#E6F1FB';
+      ctx.fillRect(-1.5, -sr, 3, sr * 2);
+      ctx.restore();
+    } else if (e.kind === 'leaf') {
+      // 森林：叶片飞向目标（无旋转）
+      var lx = e.x1 + (e.x2 - e.x1) * t;
+      var ly = e.y1 + (e.y2 - e.y1) * t;
+      ctx.drawImage(SPR.fx_leaves, lx - 22, ly - 11, 44, 22);
+    } else {
+      // line 兼容分支
+      ctx.strokeStyle = e.color || '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
   }
+  ctx.globalAlpha = 1;
 
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = 'bold 13px sans-serif';
   for (var q2 = 0; q2 < floats.length; q2++) {
     var f = floats[q2];
     ctx.globalAlpha = Math.max(0, f.life / f.max);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(40,28,20,.9)';
+    ctx.strokeText(f.text, f.x * CS, f.y * CS);
     ctx.fillStyle = f.color;
     ctx.fillText(f.text, f.x * CS, f.y * CS);
   }
   ctx.globalAlpha = 1;
 
-  if (over) {
-    ctx.fillStyle = 'rgba(0,0,0,.6)';
-    ctx.fillRect(0, 0, SIZE, SIZE);
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = won ? '#ffd54f' : '#ff5252';
-    ctx.font = 'bold 40px sans-serif';
-    ctx.fillText(won ? '胜利！' : '失败', SIZE / 2, SIZE / 2 - 20);
-    ctx.fillStyle = '#fff';
-    ctx.font = '20px sans-serif';
-    ctx.fillText(won ? '剩余生命：' + life : '坚守到第 ' + wave + ' 波', SIZE / 2, SIZE / 2 + 22);
-  }
 }
 
 // ================= 界面 =================
@@ -671,13 +1334,13 @@ function setMsg(s) { $('msg').textContent = s; }
 
 function updateUI() {
   $('life').textContent = life;
-  $('wave').textContent = wave + ' / ' + TOTAL_WAVES;
-  $('cnt').textContent = towers.length + ' / ' + MAX_TOWERS;
+  $('wave').textContent = wave + '/' + TOTAL_WAVES;
+  $('cnt').textContent = towers.length + '/' + towerLimit();
 
   var title, specWave;
-  if (running) { title = '当前：第 ' + wave + ' 波'; specWave = wave; }
+  if (running) { title = '当前：第' + wave + '波'; specWave = wave; }
   else if (wave >= TOTAL_WAVES) { title = '全部波次已完成'; specWave = 0; }
-  else { title = '下一波预告：第 ' + (wave + 1) + ' 波'; specWave = wave + 1; }
+  else { title = '下一波预告：第' + (wave + 1) + '波'; specWave = wave + 1; }
   $('infoTitle').textContent = title;
 
   var html = '';
@@ -686,48 +1349,127 @@ function updateUI() {
     for (var i = 0; i < specs.length; i++) {
       var s = specs[i];
       html += '<div class="line" style="color:' + EL_INFO[s.el].color + '">' +
-        '<span>' + EL_INFO[s.el].icon + ' ' + EL_NAME[s.el] + '　' + s.total + '</span>' +
-        '<span style="font-size:13px">快 ' + s.fast + ' / 慢 ' + s.slow + '</span></div>';
+        '<span>' + EL_INFO[s.el].icon + ' ' + EL_NAME[s.el] + s.total + '</span>' +
+        '<span style="font-size:13px">快' + s.fast + '/慢' + s.slow + '</span></div>';
     }
   }
   $('info').innerHTML = html;
 
   var bs = $('bStart');
-  bs.textContent = running ? '战斗中…' : (wave >= TOTAL_WAVES ? '已完成' : '开始第 ' + (wave + 1) + ' 波');
+  bs.textContent = running ? '战斗中…' : (wave >= TOTAL_WAVES ? '已完成' : '开启下一波');
   bs.disabled = running || over || wave >= TOTAL_WAVES;
 
-  $('bBuild').classList.toggle('on', mode === 'build');
-  $('bDemo').classList.toggle('on', mode === 'demolish');
-  var tbs = document.querySelectorAll('.tb');
-  for (var j = 0; j < tbs.length; j++) {
-    tbs[j].classList.toggle('on', tbs[j].getAttribute('data-el') === sel.el && tbs[j].getAttribute('data-ver') === sel.ver);
+  var cards = document.querySelectorAll('.card');
+  for (var j = 0; j < cards.length; j++) {
+    cards[j].classList.toggle('on', !!sel &&
+      cards[j].getAttribute('data-el') === sel.el && cards[j].getAttribute('data-ver') === sel.ver);
   }
+  $('dockHint').textContent = sel
+    ? '已选中：' + (sel.ver === 'fast' ? '小' : '大') +
+      (sel.el === 'water' ? '喷泉' : sel.el === 'fire' ? '火山' : '森林')
+    : '未选中 · 点击下方卡牌选择防御塔';
+}
+
+// 三系克制表：左侧表头=攻击方，上方表头=受击方，交叉格=mult(攻击,受击)
+// 直接调用玩法用的 mult()，以后改克制关系/倍率，表会自动同步
+function initBeatTable() {
+  var html = '<thead><tr><th class="corner">⬇️攻方</th>';
+  for (var c = 0; c < ELS.length; c++) {
+    var col = ELS[c];
+    html += '<th><span style="color:' + EL_INFO[col].color + '">' +
+            EL_INFO[col].icon + ' ' + EL_NAME[col] + '</span></th>';
+  }
+  html += '</tr></thead><tbody>';
+  for (var r = 0; r < ELS.length; r++) {
+    var atk = ELS[r];
+    html += '<tr><th><span style="color:' + EL_INFO[atk].color + '">' +
+            EL_INFO[atk].icon + ' ' + EL_NAME[atk] + '</span></th>';
+    for (var k = 0; k < ELS.length; k++) {
+      var v = mult(atk, ELS[k]);
+      var cls = v > 1 ? 'm-strong' : (v < 1 ? 'm-weak' : 'm-normal');
+      html += '<td class="' + cls + '">×' + v + '</td>';
+    }
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  $('beatTbl').innerHTML = html;
 }
 
 function initTowerButtons() {
-  var box = $('towers');
+  var box = $('cards');
+  var OBJ = {
+    water: { fast: '小喷泉', heavy: '大喷泉' },
+    fire:  { fast: '小火山', heavy: '大火山' },
+    grass: { fast: '小森林', heavy: '大森林' }
+  };
+  // 6 张独立竖卡：水小·水大·火小·火大·木小·木大
   for (var i = 0; i < ELS.length; i++) {
     for (var v = 0; v < 2; v++) {
       (function (el, ver) {
         var d = TOWER_DEF[ver];
-        var b = document.createElement('button');
-        b.className = 'tb';
-        b.setAttribute('data-el', el);
-        b.setAttribute('data-ver', ver);
-        b.style.background = EL_INFO[el].color;
-        b.innerHTML = EL_NAME[el] + '·' + d.name + '<br><small>' + d.dmg + '伤 / ' + d.interval + 's</small>';
-        b.onclick = function () { sel = { el: el, ver: ver }; mode = 'build'; updateUI(); };
-        box.appendChild(b);
+        var card = document.createElement('div');
+        card.className = 'card';
+        card.setAttribute('data-el', el);
+        card.setAttribute('data-ver', ver);
+        card.style.setProperty('--ec', EL_INFO[el].color);
+
+        var ring = document.createElement('div');
+        ring.className = 'ring';
+        var icon = document.createElement('canvas');
+        icon.width = 32; icon.height = 32;
+        icon.getContext('2d').drawImage(SPR[towerSpriteKey(el, ver)], 0, 0);
+        ring.appendChild(icon);
+        var c1 = document.createElement('div');
+        c1.className = 'c1';
+        c1.appendChild(ring);
+
+        var nm = document.createElement('div');
+        nm.className = 'nm'; nm.textContent = OBJ[el][ver];
+        c1.appendChild(nm);
+        card.appendChild(c1);
+
+        var r1 = document.createElement('div');
+        r1.className = 'row';
+        r1.innerHTML = '<span>伤害</span><b>' + d.dmg + '</b>';
+        card.appendChild(r1);
+
+        var r2 = document.createElement('div');
+        r2.className = 'row';
+        r2.innerHTML = '<span>攻速</span><b>' + d.interval + '</b>';
+        card.appendChild(r2);
+
+        card.onclick = function () { sel = { el: el, ver: ver }; hideBubble(); updateUI(); };
+        box.appendChild(card);
       })(ELS[i], v === 0 ? 'fast' : 'heavy');
     }
+  }
+
+  // 卡行下方按系分 3 栏的攻击特效说明（带具体数值）
+  var FX = {
+    water: '地下涌出水柱冲击目标，并弹射至 ' + BOUNCE_R + ' 格内敌人，造成首次攻击 ' +
+           Math.round(BOUNCE_RATIO * 100) + '% 的伤害，可弹射 ' + BOUNCE_MAX + ' 次',
+    fire:  '发射陨石轰击目标，命中后爆炸溅射：范围 ' + SPLASH_R + ' 格，溅射伤害 ' +
+           Math.round(SPLASH_RATIO * 100) + '%',
+    grass: '发射叶片齐射，同时攻击 ' + MULTI_TARGETS + ' 个目标'
+  };
+  var fxrow = $('fxrow');
+  for (var f = 0; f < ELS.length; f++) {
+    (function (el) {
+      var fx = document.createElement('div');
+      fx.className = 'fx';
+      fx.style.setProperty('--ec', EL_INFO[el].color);
+      fx.style.setProperty('--ebg', EL_INFO[el].bg);
+      fx.innerHTML = '<div class="fx-hd">' + EL_INFO[el].icon + ' ' + EL_NAME[el] + '系</div>' + FX[el];
+      fxrow.appendChild(fx);
+    })(ELS[f]);
   }
 }
 
 // ================= 输入 =================
 function cellOf(e) {
   var rect = cv.getBoundingClientRect();
-  var x = (e.clientX - rect.left) / rect.width * SIZE;
-  var y = (e.clientY - rect.top) / rect.height * SIZE;
+  var x = (e.clientX - rect.left) / rect.width * W;
+  var y = (e.clientY - rect.top) / rect.height * H;
   var c = Math.floor(x / CS), r = Math.floor(y / CS);
   return inB(c, r) ? { c: c, r: r } : null;
 }
@@ -739,20 +1481,36 @@ cv.addEventListener('pointerdown', function (e) {
   if (p) onCellClick(p.c, p.r);
 });
 
-$('bBuild').onclick = function () { mode = 'build'; updateUI(); };
-$('bDemo').onclick = function () { mode = 'demolish'; setMsg('拆除模式：点击防御塔即可拆除（不返还资源）'); updateUI(); };
-$('bStart').onclick = startWave;
-$('bReset').onclick = reset;
+$('bStart').onclick = function () { hideBubble(); startWave(); };
+$('bReset').onclick = function () { hideBubble(); reset(); };
+// 点地图空白区域关闭气泡
+document.addEventListener('pointerdown', function (e) {
+  if (bubbleTower && !$('bubble').contains(e.target) && !cv.contains(e.target)) hideBubble();
+});
 
 document.addEventListener('keydown', function (e) {
-  if (e.key === ' ') { e.preventDefault(); startWave(); }
+  if (e.key === ' ') { e.preventDefault(); hideBubble(); startWave(); }
   else if (e.key >= '1' && e.key <= '6') {
     var i = +e.key - 1;
     sel = { el: ELS[Math.floor(i / 2)], ver: i % 2 ? 'heavy' : 'fast' };
-    mode = 'build'; updateUI();
+    hideBubble(); updateUI();
   }
-  else if (e.key === 'b' || e.key === 'B') { mode = 'build'; updateUI(); }
-  else if (e.key === 'd' || e.key === 'D') { mode = 'demolish'; updateUI(); }
+  else if (e.key === 'e' || e.key === 'E') {
+    if (!bubbleTower) { setMsg('请先点击一座已建防御塔将其选中，再按 E 移除'); return; }
+    var t = bubbleTower;
+    var nm = EL_NAME[t.el] + '·' + TOWER_DEF[t.ver].name + '塔';
+    removeTower(t); hideBubble(); updateUI();
+    setMsg('已移除 ' + nm + '（剩余 ' + towers.length + ' 座）');
+  }
+  else if (e.key === 'r' || e.key === 'R') {
+    if (!towers.length) { setMsg('场上没有防御塔可移除'); return; }
+    var n = towers.length;
+    hideBubble();
+    towers.slice().forEach(removeTower);   // 复制一份再删，避免遍历时数组变动
+    updateUI();
+    setMsg('已移除全部 ' + n + ' 座防御塔，可重新摆放');
+  }
+  else if (e.key === 'Escape') hideBubble();
 });
 
 // ================= 主循环 =================
@@ -768,10 +1526,71 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// ===== 角色选择弹层交互（选定角色写入本局规则）=====
+(function () {
+  var names = { kaigui: '开桂', tiaoqi: '跳棋', baizhi: '白纸' };
+  // ===== 玩法引导：首次进入两页介绍，问号随时重看 =====
+var GUIDE_SEEN_KEY = 'yuan3_guide_seen_v1';
+var guidePage = 1;
+function showGuidePage(p) {
+  guidePage = p;
+  $('gmP1').style.display = p === 1 ? '' : 'none';
+  $('gmP2').style.display = p === 2 ? '' : 'none';
+  $('gmTitle').textContent = p === 1 ? '玩法介绍' : '特性与克制关系';
+  $('gmPage').textContent = p + '/2';
+  $('gmPrev').style.display = p === 1 ? 'none' : '';
+  $('gmNext').textContent = p === 1 ? '下一页 →' : '了解';
+}
+function openGuide() {
+  $('guideModal').style.display = 'flex';
+  showGuidePage(1);
+}
+function closeGuide() {
+  $('guideModal').style.display = 'none';
+  try { localStorage.setItem(GUIDE_SEEN_KEY, '1'); } catch (e) {}
+}
+$('gmPrev').onclick = function () { if (guidePage > 1) showGuidePage(guidePage - 1); };
+$('gmNext').onclick = function () {
+  if (guidePage < 2) showGuidePage(guidePage + 1);
+  else closeGuide();
+};
+$('helpBtn').onclick = function () { openGuide(); };
+function placeHelpBtn() {
+  var cv = $('map').getBoundingClientRect();
+  var lc = $('leftcol').getBoundingClientRect();
+  var cw = cv.width / COLS, ch = cv.height / ROWS;
+  // 球门行最左格：向内收 6px，与场景左/下边缘留最小留白（不贴边）
+  $('helpBtn').style.left = Math.round(cv.left - lc.left + 0.5 * cw - 12 + 6) + 'px';
+  $('helpBtn').style.top = Math.round(cv.top - lc.top + 16.5 * ch - 12 - 6) + 'px';
+}
+window.addEventListener('resize', placeHelpBtn);
+placeHelpBtn();
+var guideSeen = false;
+try { guideSeen = !!localStorage.getItem(GUIDE_SEEN_KEY); } catch (e) {}
+if (!guideSeen) openGuide();
+
+var cards = document.querySelectorAll('#roleModal .rr');
+  cards.forEach(function (c) {
+    c.addEventListener('click', function () {
+      cards.forEach(function (x) { x.classList.remove('on'); });
+      c.classList.add('on');
+      $('rmStart').disabled = false;
+    });
+  });
+  $('rmStart').onclick = function () {
+    var role = document.querySelector('#roleModal .rr.on').getAttribute('data-role');
+    currentRole = role;                            // 写入本局角色，游戏规则据此生效
+    $('roleModal').style.display = 'none';
+    $('msg').textContent = '已选择「' + names[role] + '」，开始布防！';
+  };
+})();
+
 // 启动
-$('ver').textContent = '版本 ' + VERSION;
-document.title = '水火草塔防 ' + VERSION;
+$('ver').textContent = '版本' + VERSION;
+document.title = '元³防守 ' + VERSION;
+bakeAll();
 sel = { el: 'water', ver: 'fast' };
+initBeatTable();
 initTowerButtons();
 reset();
 requestAnimationFrame(loop);
