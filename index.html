@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" data-page-node-id="SC0F2LpnM2YaNMrhOQgtxa">
 <title>我独自塔防</title>
 <style>
+  :root { --ui-s: 1; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
 
   body {
@@ -22,7 +23,7 @@
     image-rendering: pixelated;
   }
   #stage { display: flex; justify-content: center; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-  #leftcol { width: min(92vw, 330px); display: flex; flex-direction: column; gap: 10px; position: relative; }
+  #leftcol { width: min(92vw, calc(330px * var(--ui-s))); display: flex; flex-direction: column; gap: 10px; position: relative; }
   #map {
     width: 100%; aspect-ratio: 12 / 17;
     border: 4px solid #5a4636;
@@ -35,17 +36,17 @@
   #panel { display: none; }   /* 右侧信息提示面板已移除 */
 
   .box { background: #fffdf7; border: 3px solid #5a4636; box-shadow: 4px 4px 0 #bda98f; padding: 10px; }
-  .title { font-weight: bold; margin-bottom: 6px; color: #b4492a; font-size: 15px;
+  .title { font-weight: bold; margin-bottom: 6px; color: #b4492a; font-size: calc(15px * var(--ui-s));
     text-shadow: 2px 2px 0 #f2d9cc; letter-spacing: -.3px; }
-  .ver { font-size: 11px; color: #9a8874; text-align: right; }
+  .ver { font-size: calc(11px * var(--ui-s)); color: #9a8874; text-align: right; }
   .stat { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #d8cbb8; }
   .stat b { color: #1f6e8c; text-shadow: 1px 1px 0 #d6e8ef; }
-  .line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; font-weight: bold; }
+  .line { display: flex; justify-content: space-between; padding: 4px 0; font-size: calc(14px * var(--ui-s)); font-weight: bold; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 
   button {
     border: 3px solid #5a4636; border-radius: 0; padding: 9px 4px;
-    font-size: 12px; font-weight: bold; font-family: inherit;
+    font-size: calc(12px * var(--ui-s)); font-weight: bold; font-family: inherit;
     color: #3a3226; cursor: pointer; background: #dce9f2;
     box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #a8bccb, 4px 4px 0 #bda98f;
   }
@@ -59,17 +60,17 @@
     box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #8fc7ac, 4px 4px 0 #bda98f; }
   button:disabled { opacity: .45; cursor: default; }
 
-  #msg { font-size: 12px; color: #6b5c4a; min-height: 40px; line-height: 1.6; }
-  #err { display: none; background: #5d1f1f; color: #ffcdd2; font-size: 12px;
+  #msg { font-size: calc(12px * var(--ui-s)); color: #6b5c4a; min-height: 40px; line-height: 1.6; }
+  #err { display: none; background: #5d1f1f; color: #ffcdd2; font-size: calc(12px * var(--ui-s));
     border-radius: 0; padding: 10px; white-space: pre-wrap; width: 100%; }
-  .tip { font-size: 11px; color: #877763; line-height: 1.8; }
+  .tip { font-size: calc(11px * var(--ui-s)); color: #877763; line-height: 1.8; }
 
   /* ===== 地图下方的 6 张竖版独立塔卡 ===== */
   #dock { width: 100%; background: #fffdf7; border: 3px solid #5a4636; box-shadow: 4px 4px 0 #bda98f;
     padding: 4px; display: flex; flex-direction: column; gap: 4px; border-width: 2px; }
   .dock-hd { display: none; align-items: center; justify-content: space-between; padding: 0 2px; }
-  .dock-hd .title { margin: 0; font-size: 12px; color: #b4492a; }
-  .dock-hd .hint { font-size: 10px; color: #9a8874; }
+  .dock-hd .title { margin: 0; font-size: calc(12px * var(--ui-s)); color: #b4492a; }
+  .dock-hd .hint { font-size: calc(10px * var(--ui-s)); color: #9a8874; }
 
   .cards { display: flex; gap: 4px; }
   .card { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch;
@@ -83,49 +84,49 @@
     display: flex; align-items: flex-start; justify-content: flex-start; box-shadow: none; padding: 0; }
   .ring canvas { width: 26px; height: 26px; image-rendering: pixelated; }
   .card .nm { position: absolute; top: 1px; right: 2px; z-index: 2;
-    font-size: 10px; font-weight: bold; color: var(--ec); letter-spacing: -.5px;
+    font-size: calc(10px * var(--ui-s)); font-weight: bold; color: var(--ec); letter-spacing: -.5px;
     line-height: 1.05; white-space: nowrap; }
   .row { width: 100%; display: flex; justify-content: flex-start; align-items: baseline; gap: 1px;
-    font-size: 8px; color: #9a8874; padding: 0 0 0 3px; white-space: nowrap; line-height: 1.15; }
-  .row b { color: #3a3226; font-size: 9px; }
-  .row b.up { color: var(--ec); font-size: 9px; }   /* 属性已提升的系色上箭头 */
+    font-size: calc(8px * var(--ui-s)); color: #9a8874; padding: 0 0 0 3px; white-space: nowrap; line-height: 1.15; }
+  .row b { color: #3a3226; font-size: calc(9px * var(--ui-s)); }
+  .row b.up { color: var(--ec); font-size: calc(9px * var(--ui-s)); }   /* 属性已提升的系色上箭头 */
 
   .fxrow { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .fx { display: flex; align-items: flex-start; gap: 6px; min-width: 0; background: #fffdf7;
     border-left: 3px solid var(--ec); border-top: 2px solid #c9b8a4;
     border-right: 2px solid #c9b8a4; border-bottom: 2px solid #c9b8a4;
-    color: #6b5c4a; padding: 5px 6px; font-size: 10px; line-height: 1.5; }
-  .fx-hd { flex: 0 0 40px; font-weight: bold; font-size: 10px; color: var(--ec); text-shadow: 1px 1px 0 #f2ede3; }
+    color: #6b5c4a; padding: 5px 6px; font-size: calc(10px * var(--ui-s)); line-height: 1.5; }
+  .fx-hd { flex: 0 0 40px; font-weight: bold; font-size: calc(10px * var(--ui-s)); color: var(--ec); text-shadow: 1px 1px 0 #f2ede3; }
   .fx b { color: var(--ec); }
 
   /* ===== 快捷键说明（防御塔卡牌下方常驻） ===== */
   #keys { width: 100%; background: #fffdf7; border: 3px solid #5a4636; box-shadow: 4px 4px 0 #bda98f; padding: 9px 10px; }
-  .keys-hd { font-size: 12px; font-weight: bold; color: #b4492a; margin-bottom: 7px; text-shadow: 2px 2px 0 #f2d9cc; }
+  .keys-hd { font-size: calc(12px * var(--ui-s)); font-weight: bold; color: #b4492a; margin-bottom: 7px; text-shadow: 2px 2px 0 #f2d9cc; }
   .keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
-  .keys-grid div { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #6b5c4a; }
+  .keys-grid div { display: flex; align-items: center; gap: 6px; font-size: calc(10px * var(--ui-s)); color: #6b5c4a; }
   .keys-grid b { display: inline-block; min-width: 36px; text-align: center; background: #f2ede3;
     border: 2px solid #5a4636; box-shadow: inset 1px 1px 0 #ffffff, 2px 2px 0 #c9b8a4;
-    padding: 3px 4px; color: #1f6e8c; font-size: 10px; }
+    padding: 3px 4px; color: #1f6e8c; font-size: calc(10px * var(--ui-s)); }
 
   /* ===== 三系克制表 ===== */
-  .beat-tbl { width: 100%; border-collapse: collapse; text-align: center; font-size: 10px; margin-top: 2px; }
+  .beat-tbl { width: 100%; border-collapse: collapse; text-align: center; font-size: calc(10px * var(--ui-s)); margin-top: 2px; }
   .beat-tbl th, .beat-tbl td { border: 2px solid #d8cbb8; padding: 5px 2px; }
   .beat-tbl thead th, .beat-tbl tbody th { background: #f2ede3; color: #b4492a; }
-  .beat-tbl .corner { font-size: 9px; color: #9a8874; font-weight: normal; line-height: 1.25; }
+  .beat-tbl .corner { font-size: calc(9px * var(--ui-s)); color: #9a8874; font-weight: normal; line-height: 1.25; }
   .beat-tbl .m-strong { color: #c0392b; font-weight: bold; }
   .beat-tbl .m-weak { color: #b5a693; }
   .beat-tbl .m-normal { color: #6b5c4a; }
-  .beat-note { text-align: center; font-size: 9px; color: #9a8874; margin-top: 6px; }
+  .beat-note { text-align: center; font-size: calc(9px * var(--ui-s)); color: #9a8874; margin-top: 6px; }
 
   /* ===== 点击防御塔弹出的气泡 ===== */
-  #bubble { position: absolute; z-index: 72; display: none; min-width: 130px;
+  #bubble { position: absolute; z-index: 72; display: none; min-width: calc(130px * var(--ui-s));
     background: #fffdf7; border: 3px solid #b4492a; box-shadow: 5px 5px 0 #bda98f;
-    padding: 8px 10px; font-size: 11px; color: #3a3226; }
-  #bubble .b-hd { font-weight: bold; font-size: 12px; margin-bottom: 5px; color: #b4492a; }
-  #bubble .b-st { color: #6b5c4a; font-size: 10px; line-height: 1.6; }
+    padding: 8px 10px; font-size: calc(11px * var(--ui-s)); color: #3a3226; }
+  #bubble .b-hd { font-weight: bold; font-size: calc(12px * var(--ui-s)); margin-bottom: 5px; color: #b4492a; }
+  #bubble .b-st { color: #6b5c4a; font-size: calc(10px * var(--ui-s)); line-height: 1.6; }
   #bubble .b-del { display: block; width: 100%; margin-top: 7px; padding: 6px;
     border: 2px solid #5a4636; background: #f5c6d0; color: #7a1f35; font-weight: bold;
-    font-size: 11px; cursor: pointer;
+    font-size: calc(11px * var(--ui-s)); cursor: pointer;
     box-shadow: inset 2px 2px 0 #ffffff, inset -2px -2px 0 #d99aa8; }
   #bubble .b-del:hover { background: #f0b3c1; }
 
@@ -143,21 +144,21 @@
   #roleModal .rm-box {
     width: 88%; background: #fffdf7; border: 4px solid #5a4636;
     outline: 2px solid #c9b8a4; box-shadow: 5px 5px 0 rgba(90,70,54,.5);
-    padding: 10px 11px 11px;
+    padding: calc(10px * var(--ui-s)) calc(11px * var(--ui-s)) calc(11px * var(--ui-s));
   }
   #roleModal .rm-head { display: flex; align-items: baseline; justify-content: space-between;
-    border-bottom: 2px dashed #d8cbb8; padding-bottom: 7px; margin-bottom: 9px; }
-  #roleModal .rm-head .t { font-size: 17px; color: #b4492a; text-shadow: 2px 2px 0 #f2d9cc; }
-  #roleModal .rm-head .h { font-size: 9px; color: #9a8874; }
+    border-bottom: 2px dashed #d8cbb8; padding-bottom: calc(7px * var(--ui-s)); margin-bottom: calc(9px * var(--ui-s)); }
+  #roleModal .rm-head .t { font-size: calc(17px * var(--ui-s)); color: #b4492a; text-shadow: 2px 2px 0 #f2d9cc; }
+  #roleModal .rm-head .h { font-size: calc(9px * var(--ui-s)); color: #9a8874; }
   /* 「翻页」开关：与标题同一行右对齐 */
-  #roleModal #rmNoPick { font-size: 12px; color: #7b5a3a; cursor: pointer; user-select: none;
-    border: 2px solid #bda98f; padding: 2px 9px; background: #f6ecdc; white-space: nowrap; }
+  #roleModal #rmNoPick { font-size: calc(12px * var(--ui-s)); color: #7b5a3a; cursor: pointer; user-select: none;
+    border: 2px solid #bda98f; padding: calc(2px * var(--ui-s)) calc(9px * var(--ui-s)); background: #f6ecdc; white-space: nowrap; }
   #roleModal #rmNoPick:hover { background: #efe0c9; }
   #roleModal #rmNoPick.on { background: #fff8e1; border-color: #f2b705; color: #b4492a; }
-  #roleModal .rm-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px 6px; }
+  #roleModal .rm-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(5px * var(--ui-s)) calc(6px * var(--ui-s)); }
   #roleModal .rr {
     min-width: 0; cursor: pointer; position: relative;
-    perspective: 520px; height: 102px;
+    perspective: 520px; height: calc(102px * var(--ui-s));
   }
   /* 3D 翻转：front 正面 / back 背面（背面数据-role可空=不可选） */
   #roleModal .rr .flip { width: 100%; height: 100%; position: relative;
@@ -166,26 +167,26 @@
   #roleModal .rr .face {
     position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
     border: 3px solid var(--ec); background: #fffdf7; box-shadow: 3px 3px 0 #bda98f;
-    padding: 4px 3px 5px; box-sizing: border-box; overflow: hidden;
+    padding: calc(4px * var(--ui-s)) calc(3px * var(--ui-s)) calc(5px * var(--ui-s)); box-sizing: border-box; overflow: hidden;
   }
   #roleModal .rr .face.back { transform: rotateY(180deg); }
   #roleModal .rr.on .face { background: #fff8e1; box-shadow: 0 0 0 3px #f2b705, 3px 3px 0 #bda98f; }
   #roleModal .rr.on::after { content: '✓'; position: absolute; top: 2px; right: 3px; z-index: 3;
-    color: #b4492a; font-size: 13px; }
+    color: #b4492a; font-size: calc(13px * var(--ui-s)); }
   /* 不可选的占位背面：置灰 + 禁止光标 */
   #roleModal .rr .face.back:not([data-role]) { background: #f1ece2; opacity: .72; }
   #roleModal .rr.canback { cursor: pointer; }
-  #roleModal .rr .ic { height: 38px; display: flex; align-items: center; justify-content: center; }
-  #roleModal .rr .ic img { width: 36px; height: 36px; image-rendering: pixelated; display: block; }
-  #roleModal .rr .ic.qmark { font-size: 30px; color: #b6a894; line-height: 38px; }
-  #roleModal .rr .nm { font-size: 12px; color: var(--ec); text-align: center; margin: 2px 0 1px; }
-  #roleModal .rr .ds { border-top: 2px dashed #d8cbb8; padding-top: 4px; margin-top: 3px;
-    font-size: 9px; color: #6b5c4a; line-height: 1.4; text-align: center; }
+  #roleModal .rr .ic { height: calc(38px * var(--ui-s)); display: flex; align-items: center; justify-content: center; }
+  #roleModal .rr .ic img { width: calc(36px * var(--ui-s)); height: calc(36px * var(--ui-s)); image-rendering: pixelated; display: block; }
+  #roleModal .rr .ic.qmark { font-size: calc(30px * var(--ui-s)); color: #b6a894; line-height: calc(38px * var(--ui-s)); }
+  #roleModal .rr .nm { font-size: calc(12px * var(--ui-s)); color: var(--ec); text-align: center; margin: calc(2px * var(--ui-s)) 0 calc(1px * var(--ui-s)); }
+  #roleModal .rr .ds { border-top: 2px dashed #d8cbb8; padding-top: calc(4px * var(--ui-s)); margin-top: calc(3px * var(--ui-s));
+    font-size: calc(9px * var(--ui-s)); color: #6b5c4a; line-height: 1.4; text-align: center; }
   #roleModal .rr .ds b { color: var(--ec); }
   /* 开桂卡正反两面（开桂 / 白纸）均为灰角色：--ec 统一由各 .rr 按角色指定 */
   #roleModal .rm-foot { display: flex; justify-content: center;
-    border-top: 2px dashed #d8cbb8; padding-top: 8px; margin-top: 9px; }
-  #roleModal #rmStart { padding: 7px 20px; font-size: 12px; white-space: nowrap; }
+    border-top: 2px dashed #d8cbb8; padding-top: calc(8px * var(--ui-s)); margin-top: calc(9px * var(--ui-s)); }
+  #roleModal #rmStart { padding: calc(7px * var(--ui-s)) calc(20px * var(--ui-s)); font-size: calc(12px * var(--ui-s)); white-space: nowrap; }
 
 
   /* ===== 玩法引导：首次进入两页介绍 ===== */
@@ -203,22 +204,22 @@
   }
   #guideModal .gm-head { display: flex; align-items: baseline; justify-content: space-between;
     border-bottom: 2px dashed #d8cbb8; padding-bottom: 6px; margin-bottom: 7px; }
-  #guideModal .gm-head .t { font-size: 16px; color: #b4492a; text-shadow: 2px 2px 0 #f2d9cc; }
-  #guideModal .gm-head .pg { font-size: 10px; color: #9a8874; }
-  #guideModal .gm-body { font-size: 11px; color: #6b5c4a; line-height: 1.65; }
-  #guideModal .gm-body h4 { margin: 7px 0 2px; font-size: 12px; color: #b4492a; }
+  #guideModal .gm-head .t { font-size: calc(16px * var(--ui-s)); color: #b4492a; text-shadow: 2px 2px 0 #f2d9cc; }
+  #guideModal .gm-head .pg { font-size: calc(10px * var(--ui-s)); color: #9a8874; }
+  #guideModal .gm-body { font-size: calc(11px * var(--ui-s)); color: #6b5c4a; line-height: 1.65; }
+  #guideModal .gm-body h4 { margin: 7px 0 2px; font-size: calc(12px * var(--ui-s)); color: #b4492a; }
   #guideModal .gm-body h4:first-child { margin-top: 0; }
   #guideModal .gm-body p { margin: 1px 0; }
   #guideModal .gm-body b { color: #3a3226; }
   #guideModal .gm-foot { display: flex; justify-content: center; gap: 10px;
     border-top: 2px dashed #d8cbb8; padding-top: 8px; margin-top: 8px; }
-  #guideModal .gm-foot .ctl { padding: 6px 18px; font-size: 12px; }
-  #guideModal .beat-note { font-size: 9px; color: #9a8874; margin-top: 3px; text-align: center; }
+  #guideModal .gm-foot .ctl { padding: 6px 18px; font-size: calc(12px * var(--ui-s)); }
+  #guideModal .beat-note { font-size: calc(9px * var(--ui-s)); color: #9a8874; margin-top: 3px; text-align: center; }
   /* 手册说明书图标：白皮书 + 左侧书脊 + 右侧书页 + 黄色问号（深棕描边保证白底可读） */
   #helpBtn { position: absolute; z-index: 73; width: 24px; height: 24px; padding: 0;
     border: 2px solid #6b5c4a; border-left-width: 5px;
     border-radius: 2px 4px 4px 2px; background: #faf7ee; color: #f2b705;
-    font-size: 15px; font-weight: bold; line-height: 1; cursor: pointer;
+    font-size: calc(15px * var(--ui-s)); font-weight: bold; line-height: 1; cursor: pointer;
     box-shadow: 2px 2px 0 rgba(74,53,36,.35);
     text-shadow: -1px -1px 0 #4a3524, 1px -1px 0 #4a3524, -1px 1px 0 #4a3524, 1px 1px 0 #4a3524; }
   #helpBtn::after { content: ''; position: absolute; right: 0; top: 3px; bottom: 3px;
@@ -266,14 +267,21 @@
     border: 1px solid #5a4636; background: #f2b705; }
   #treasureBtn .tb-badge { position: absolute; right: -5px; top: -6px; min-width: 13px; height: 13px;
     padding: 0 2px; border: 1px solid #5a4636; border-radius: 7px; background: #c62828; color: #fff;
-    font-size: 9px; line-height: 11px; text-align: center; display: none; }
+    font-size: calc(9px * var(--ui-s)); line-height: 11px; text-align: center; display: none; }
+
+  /* 设置入口：与其余小图标同规格按钮，内联 SVG 齿轮（齿形清晰） */
+  #settingBtn { position: absolute; z-index: 73; width: 24px; height: 24px; padding: 0;
+    border: 2px solid #6b5c4a; border-radius: 3px; background: #faf7ee; cursor: pointer;
+    box-shadow: 2px 2px 0 rgba(74,53,36,.35); }
+  #settingBtn .gear-ico { display: block; width: 16px; height: 16px; margin: 2px auto 0; }
+  #settingBtn .gear-ico svg { display: block; width: 16px; height: 16px; }
 
   /* 场景内控制按钮：轻量「图标 + 文字」，透明底/无边框/非大按钮
      配色：薄荷绿 #bfe6d2 图标 + 橄榄绿 #22513c 文字；白描边 + 加厚立体阴影
      反光只扫过图标本身（不扫文字），柔和低对比循环 */
   .play-ctl { position: absolute; z-index: 70; display: inline-flex; align-items: center; gap: 6px;
     padding: 3px 8px 3px 5px; border: none; background: transparent; border-radius: 0; box-shadow: none;
-    font-family: "Courier New", monospace; font-size: 13px; font-weight: bold; color: #22513c;
+    font-family: "Courier New", monospace; font-size: calc(13px * var(--ui-s)); font-weight: bold; color: #22513c;
     white-space: nowrap; cursor: pointer; transform: translateY(-50%);
     text-shadow: -1px -1px 0 #fffaf0, 1px -1px 0 #fffaf0, -1px 1px 0 #fffaf0, 1px 1px 0 #fffaf0,
       0 2px 0 #143526, 0 3px 0 #143526, 0 4px 3px rgba(20,53,38,.45); }
@@ -318,19 +326,19 @@
   #resultModal.win .rs-box { border-color: #b8860b; outline-color: #f2d9cc; }
   #resultModal.lose .rs-box { border-color: #8a3b3b; outline-color: #e8cccc; }
   #resultModal .rs-head { border-bottom: 2px dashed #d8cbb8; padding-bottom: 8px; margin-bottom: 10px; }
-  #resultModal .rs-head .t { font-size: 22px; font-weight: bold; }
+  #resultModal .rs-head .t { font-size: calc(22px * var(--ui-s)); font-weight: bold; }
   #resultModal.win .rs-head .t { color: #b8860b; text-shadow: 2px 2px 0 #f2d9cc; }
   #resultModal.lose .rs-head .t { color: #a23b3b; text-shadow: 2px 2px 0 #f2cccc; }
-  #resultModal .rs-score-label { font-size: 11px; color: #9a8874; }
-  #resultModal .rs-score { font-size: 58px; font-weight: bold; line-height: 1.15; color: #d84315;
+  #resultModal .rs-score-label { font-size: calc(11px * var(--ui-s)); color: #9a8874; }
+  #resultModal .rs-score { font-size: calc(58px * var(--ui-s)); font-weight: bold; line-height: 1.15; color: #d84315;
     text-shadow: 3px 3px 0 #f2d9cc; }
   #resultModal.lose .rs-score { color: #a23b3b; text-shadow: 3px 3px 0 #f2cccc; }
-  #resultModal .rs-score-note { font-size: 10px; color: #9a8874; margin-bottom: 4px; }
-  #resultModal .rs-detail { font-size: 12px; color: #6b5c4a; line-height: 1.9; margin: 10px 0 4px; }
-  #resultModal .rs-detail b { color: #3a3226; font-size: 14px; }
+  #resultModal .rs-score-note { font-size: calc(10px * var(--ui-s)); color: #9a8874; margin-bottom: 4px; }
+  #resultModal .rs-detail { font-size: calc(12px * var(--ui-s)); color: #6b5c4a; line-height: 1.9; margin: 10px 0 4px; }
+  #resultModal .rs-detail b { color: #3a3226; font-size: calc(14px * var(--ui-s)); }
   #resultModal .rs-foot { border-top: 2px dashed #d8cbb8; padding-top: 10px; margin-top: 8px;
     display: flex; justify-content: center; gap: 10px; }
-  #resultModal #rsAgain { padding: 8px 22px; font-size: 13px; }
+  #resultModal #rsAgain { padding: 8px 22px; font-size: calc(13px * var(--ui-s)); }
   #resultModal .rs-tools { display: flex; justify-content: center; gap: 8px; margin: 4px 0 2px; }
   #resultModal .rs-ico { position: static; width: 24px; height: 24px; padding: 0;
     border: 2px solid #6b5c4a; border-radius: 3px; background: #faf7ee; cursor: pointer;
@@ -347,22 +355,22 @@
   #resultModal .rs-ico .card-ico i:last-child { right: 1px; top: 1px; background: #f2b705; transform: rotate(9deg); }
 
   /* ===== 伤害统计：左下按钮栏上方的小型浮窗，不遮挡/不暂停游戏 ===== */
-  #statModal { position: absolute; z-index: 98; left: 6px; top: 0; width: 130px;
+  #statModal { position: absolute; z-index: 98; left: 6px; top: 0; width: calc(130px * var(--ui-s));
     display: none; pointer-events: none; }
   #statModal .sm-box { background: #fffdf7;
     border: 2px solid #5a4636; outline: 1px solid #c9b8a4; box-shadow: 2px 2px 0 rgba(90,70,54,.5);
     padding: 5px 7px; pointer-events: auto; }
   #statModal .sm-head { display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px dashed #d8cbb8; padding-bottom: 3px; margin-bottom: 4px; }
-  #statModal .sm-head .t { font-size: 11px; color: #b4492a; font-weight: bold; }
+  #statModal .sm-head .t { font-size: calc(11px * var(--ui-s)); color: #b4492a; font-weight: bold; }
   #statModal #smClose { border: 1px solid #5a4636; background: #f2ede3; color: #b4492a;
-    font-size: 11px; line-height: 1; padding: 0 4px; cursor: pointer; }
+    font-size: calc(11px * var(--ui-s)); line-height: 1; padding: 0 4px; cursor: pointer; }
   #statModal .sm-tabs { display: flex; gap: 3px; margin-bottom: 4px; }
-  #statModal .sm-tabs button { font-size: 9px; padding: 1px 8px; border: 1px solid #5a4636;
+  #statModal .sm-tabs button { font-size: calc(9px * var(--ui-s)); padding: 1px 8px; border: 1px solid #5a4636;
     background: #f2ede3; color: #6b5c4a; cursor: pointer; }
   #statModal .sm-tabs button.on { background: #f2b705; color: #3a3226; font-weight: bold; }
   #statModal .sm-row { margin-bottom: 3px; }
-  #statModal .sm-lbl { display: flex; justify-content: space-between; font-size: 9px;
+  #statModal .sm-lbl { display: flex; justify-content: space-between; font-size: calc(9px * var(--ui-s));
     color: #3a3226; margin-bottom: 1px; }
   #statModal .sm-bar { height: 5px; background: #f2ede3; border: 1px solid #c9b8a4; }
   #statModal .sm-bar i { display: block; height: 100%; }
@@ -377,88 +385,109 @@
   #cardBtn .card-ico i:last-child { right: 1px; top: 1px; background: #f2b705; transform: rotate(9deg); }
 
   /* 已选卡牌详情浮窗：与统计浮窗同范式，不暂停游戏 */
-  #cardModal { position: absolute; z-index: 98; left: 4px; top: 0; width: 168px;
+  #cardModal { position: absolute; z-index: 98; left: 4px; top: 0; width: calc(168px * var(--ui-s));
     display: none; pointer-events: none; }
   #cardModal .cm-box { max-height: 320px; overflow-y: auto; background: #fffdf7;
     border: 2px solid #5a4636; outline: 1px solid #c9b8a4; box-shadow: 2px 2px 0 rgba(90,70,54,.5);
     padding: 5px 7px; pointer-events: auto; }
   #cardModal .cm-head { display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px dashed #d8cbb8; padding-bottom: 3px; margin-bottom: 4px; }
-  #cardModal .cm-head .t { font-size: 11px; color: #b4492a; font-weight: bold; }
+  #cardModal .cm-head .t { font-size: calc(11px * var(--ui-s)); color: #b4492a; font-weight: bold; }
   #cardModal #cmClose { border: 1px solid #5a4636; background: #f2ede3; color: #b4492a;
-    font-size: 11px; line-height: 1; padding: 0 4px; cursor: pointer; }
+    font-size: calc(11px * var(--ui-s)); line-height: 1; padding: 0 4px; cursor: pointer; }
   #cardModal .cm-card { border-bottom: 1px dashed #d8cbb8; padding: 3px 0;
-    font-size: 9px; color: #3a3226; line-height: 1.5; }
+    font-size: calc(9px * var(--ui-s)); color: #3a3226; line-height: 1.5; }
   #cardModal .cm-nm { font-weight: bold; }
   #cardModal .cm-syn { border-top: 2px solid #d8cbb8; margin-top: 4px; padding-top: 4px; }
-  #cardModal .cm-syn-hd { font-size: 9px; color: #b4492a; font-weight: bold; margin-bottom: 3px; }
+  #cardModal .cm-syn-hd { font-size: calc(9px * var(--ui-s)); color: #b4492a; font-weight: bold; margin-bottom: 3px; }
   #cardModal .cm-syn-grp { border: 1px solid var(--gc, #c62828); padding: 2px 4px; margin-bottom: 3px; }
-  #cardModal .cm-syn-nm { font-size: 9px; font-weight: bold; color: var(--gc, #c62828); }
-  #cardModal .cm-syn-tier { font-size: 8px; color: #6b5c4a; line-height: 1.5; }
+  #cardModal .cm-syn-nm { font-size: calc(9px * var(--ui-s)); font-weight: bold; color: var(--gc, #c62828); }
+  #cardModal .cm-syn-tier { font-size: calc(8px * var(--ui-s)); color: #6b5c4a; line-height: 1.5; }
   #cardModal .cm-syn-tier.on { color: #b4492a; font-weight: bold; }
 
   /* 召唤物属性浮窗：与统计/手牌同范式，不暂停游戏 */
-  #summonModal { position: absolute; z-index: 98; left: 4px; top: 0; width: 130px;
+  #summonModal { position: absolute; z-index: 98; left: 4px; top: 0; width: calc(130px * var(--ui-s));
     display: none; pointer-events: none; }
   #summonModal .zm-box { max-height: 250px; overflow-y: auto; background: #fffdf7;
     border: 2px solid #5a4636; outline: 1px solid #c9b8a4; box-shadow: 2px 2px 0 rgba(90,70,54,.5);
     padding: 5px 7px; pointer-events: auto; }
   #summonModal .zm-head { display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px dashed #d8cbb8; padding-bottom: 3px; margin-bottom: 4px; }
-  #summonModal .zm-head .t { font-size: 11px; color: #b4492a; font-weight: bold; }
+  #summonModal .zm-head .t { font-size: calc(11px * var(--ui-s)); color: #b4492a; font-weight: bold; }
   #summonModal #zmClose { border: 1px solid #5a4636; background: #f2ede3; color: #b4492a;
-    font-size: 11px; line-height: 1; padding: 0 4px; cursor: pointer; }
+    font-size: calc(11px * var(--ui-s)); line-height: 1; padding: 0 4px; cursor: pointer; }
   #summonModal .zm-unit { border-bottom: 1px dashed #d8cbb8; padding: 3px 0 4px; }
   #summonModal .zm-unit:last-child { border-bottom: none; }
-  #summonModal .zm-name { font-size: 10px; font-weight: bold; margin-bottom: 1px; }
-  #summonModal .zm-line { display: flex; justify-content: space-between; font-size: 9px;
+  #summonModal .zm-name { font-size: calc(10px * var(--ui-s)); font-weight: bold; margin-bottom: 1px; }
+  #summonModal .zm-line { display: flex; justify-content: space-between; font-size: calc(9px * var(--ui-s));
     color: #6b5c4a; line-height: 1.5; }
   #summonModal .zm-line b { color: #3a3226; }
-  #summonModal .zm-empty { font-size: 9px; color: #9a8874; text-align: center; padding: 6px 0; }
+  #summonModal .zm-empty { font-size: calc(9px * var(--ui-s)); color: #9a8874; text-align: center; padding: 6px 0; }
 
   /* 宝物浮窗：四阶段隐藏分进度 + 待拾取宝箱 + 携带宝物（最多2件），与统计/手牌同范式 */
-  #treasureModal { position: absolute; z-index: 98; left: 4px; top: 0; width: 188px;
+  #treasureModal { position: absolute; z-index: 98; left: 4px; top: 0; width: calc(188px * var(--ui-s));
     display: none; pointer-events: none; }
   #treasureModal .tr-box { max-height: 340px; overflow-y: auto; background: #fffdf7;
     border: 2px solid #5a4636; outline: 1px solid #c9b8a4; box-shadow: 2px 2px 0 rgba(90,70,54,.5);
     padding: 5px 7px; pointer-events: auto; }
   #treasureModal .tr-head { display: flex; align-items: center; justify-content: space-between;
     border-bottom: 1px dashed #d8cbb8; padding-bottom: 3px; margin-bottom: 4px; }
-  #treasureModal .tr-head .t { font-size: 11px; color: #b4492a; font-weight: bold; }
+  #treasureModal .tr-head .t { font-size: calc(11px * var(--ui-s)); color: #b4492a; font-weight: bold; }
   #treasureModal #trClose { border: 1px solid #5a4636; background: #f2ede3; color: #b4492a;
-    font-size: 11px; line-height: 1; padding: 0 4px; cursor: pointer; }
-  #treasureModal .tr-sec { font-size: 9px; color: #6b5c4a; font-weight: bold; margin: 5px 0 3px;
+    font-size: calc(11px * var(--ui-s)); line-height: 1; padding: 0 4px; cursor: pointer; }
+  #treasureModal .tr-sec { font-size: calc(9px * var(--ui-s)); color: #6b5c4a; font-weight: bold; margin: 5px 0 3px;
     border-bottom: 1px dotted #d8cbb8; padding-bottom: 2px; }
   #treasureModal .tr-phase { display: flex; align-items: center; justify-content: space-between;
-    font-size: 9px; line-height: 1.5; padding: 1px 0; }
+    font-size: calc(9px * var(--ui-s)); line-height: 1.5; padding: 1px 0; }
   #treasureModal .tr-phase.cur { color: #b4492a; font-weight: bold; }
   #treasureModal .tr-phase.done { color: #43a047; }
   #treasureModal .tr-bar { height: 5px; background: #f2ede3; border: 1px solid #c9b8a4; margin: 1px 0 3px; }
   #treasureModal .tr-bar i { display: block; height: 100%; background: #f2b705; }
-  #treasureModal .tr-empty { font-size: 9px; color: #9a8874; text-align: center; padding: 4px 0; }
+  #treasureModal .tr-empty { font-size: calc(9px * var(--ui-s)); color: #9a8874; text-align: center; padding: 4px 0; }
   #treasureModal .tr-chest { display: flex; align-items: center; justify-content: space-between;
-    border: 1px solid #d8cbb8; background: #fff7e6; padding: 3px 5px; margin-bottom: 3px; font-size: 9px; }
+    border: 1px solid #d8cbb8; background: #fff7e6; padding: 3px 5px; margin-bottom: 3px; font-size: calc(9px * var(--ui-s)); }
   #treasureModal .tr-chest .nm { font-weight: bold; }
   #treasureModal .tr-chest button, #treasureModal .tr-slot button { border: 1px solid #5a4636;
-    background: #f2b705; color: #3a3226; font-size: 9px; line-height: 1; padding: 2px 5px; cursor: pointer; }
+    background: #f2b705; color: #3a3226; font-size: calc(9px * var(--ui-s)); line-height: 1; padding: 2px 5px; cursor: pointer; }
   #treasureModal .tr-slot { display: flex; align-items: center; justify-content: space-between;
-    border: 1px dashed #b9a68f; min-height: 30px; padding: 3px 5px; margin-bottom: 3px; font-size: 11px; }
+    border: 1px dashed #b9a68f; min-height: 30px; padding: 3px 5px; margin-bottom: 3px; font-size: calc(11px * var(--ui-s)); }
   #treasureModal .tr-slot.filled { border-style: solid; background: #faf5ea; }
   #treasureModal .tr-slot .nm, #treasureModal .tr-pick .nm { font-weight: bold; }
-  #treasureModal .sub { color: #7d6d58; font-size: 10px; line-height: 1.5; }
+  #treasureModal .sub { color: #7d6d58; font-size: calc(10px * var(--ui-s)); line-height: 1.5; }
   #treasureModal .tr-slot.filled > span:first-child { flex: 1; min-width: 0; }
-  #treasureModal .tr-lv { font-size: 10px; color: #b4492a; font-weight: bold; }
-  #treasureModal .tr-cur { font-size: 10px; color: #b8860b; font-weight: bold; }
+  #treasureModal .tr-lv { font-size: calc(10px * var(--ui-s)); color: #b4492a; font-weight: bold; }
+  #treasureModal .tr-cur { font-size: calc(10px * var(--ui-s)); color: #b8860b; font-weight: bold; }
   #treasureModal .tr-pick { background: #fff7e6; border: 1px solid #f2b705;
-    padding: 4px 5px; margin-bottom: 4px; font-size: 11px; line-height: 1.5; }
+    padding: 4px 5px; margin-bottom: 4px; font-size: calc(11px * var(--ui-s)); line-height: 1.5; }
   #treasureModal .tr-pick-drop { display: block; margin: 3px 0 0 auto; border: 1px solid #5a4636;
-    background: #f2ede3; color: #6b5c4a; font-size: 10px; line-height: 1; padding: 3px 6px; cursor: pointer; }
+    background: #f2ede3; color: #6b5c4a; font-size: calc(10px * var(--ui-s)); line-height: 1; padding: 3px 6px; cursor: pointer; }
   #treasureModal .tr-actions { display: flex; gap: 4px; margin-top: 4px; }
   #treasureModal .tr-actions button { flex: 1; border: 1px solid #5a4636; background: #f2b705;
-    color: #3a3226; font-size: 10px; line-height: 1; padding: 4px 0; cursor: pointer; }
+    color: #3a3226; font-size: calc(10px * var(--ui-s)); line-height: 1; padding: 4px 0; cursor: pointer; }
   #treasureModal .tr-actions button[data-act="drop"] { background: #f2ede3; color: #6b5c4a; }
   .tr-q-gold { color: #b8860b; }
-  #treasureModal .tr-replace-tip { font-size: 9px; color: #c62828; line-height: 1.4; margin: 3px 0; }
+  #treasureModal .tr-replace-tip { font-size: calc(9px * var(--ui-s)); color: #c62828; line-height: 1.4; margin: 3px 0; }
+
+  /* 设置浮窗：与其余四个小图标浮窗同规格，位于图标行上方 */
+  #settingModal { position: absolute; z-index: 98; left: 4px; top: 0;
+    width: calc(150px * var(--ui-s)); display: none; pointer-events: none; }
+  #settingModal .st-box { background: #fffdf7;
+    border: 2px solid #5a4636; outline: 1px solid #c9b8a4; box-shadow: 2px 2px 0 rgba(90,70,54,.5);
+    padding: 5px 7px; pointer-events: auto; }
+  #settingModal .st-head { display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px dashed #d8cbb8; padding-bottom: 3px; margin-bottom: 4px; }
+  #settingModal .st-head .t { font-size: calc(11px * var(--ui-s)); color: #b4492a; font-weight: bold; }
+  #settingModal #stClose { border: 1px solid #5a4636; background: #f2ede3; color: #b4492a;
+    font-size: calc(11px * var(--ui-s)); line-height: 1; padding: 0 4px; cursor: pointer; }
+  #settingModal .st-sec { font-size: calc(9px * var(--ui-s)); color: #6b5c4a; font-weight: bold; margin: 5px 0 3px;
+    border-bottom: 1px dotted #d8cbb8; padding-bottom: 2px; }
+  #settingModal .st-scales { display: flex; gap: 3px; }
+  #settingModal .st-scales button { flex: 1; border: 1px solid #5a4636; background: #f2ede3;
+    color: #6b5c4a; font-size: calc(9px * var(--ui-s)); line-height: 1; padding: 3px 0; cursor: pointer; }
+  #settingModal .st-scales button.on { background: #f2b705; color: #3a3226; font-weight: bold; }
+  #settingModal .st-toggle { width: 100%; border: 1px solid #5a4636; background: #f2ede3;
+    color: #6b5c4a; font-size: calc(10px * var(--ui-s)); line-height: 1; padding: 4px 0; cursor: pointer; }
+  #settingModal .st-toggle.on { background: #43a047; color: #fff; }
 
   /* 三选一卡牌弹窗：第3/6/9回合结束后弹出 */
   #draftModal { position: absolute; z-index: 99; top: 0; left: 0; width: 100%;
@@ -467,28 +496,29 @@
   /* 固定为最大文本内容尺寸：重随换牌/按钮消失时窗口不再跳动 */
   #draftModal .df-box { width: 86%; height: 52%; background: #fffdf7; border: 4px solid #5a4636;
     outline: 2px solid #c9b8a4; box-shadow: 5px 5px 0 rgba(90,70,54,.5);
-    padding: 12px 10px; text-align: center; }
-  #draftModal .df-hd { font-size: 16px; font-weight: bold; color: #b4492a; margin-bottom: 3px; }
-  #draftModal .df-sub { font-size: 10px; color: #9a8874; margin-bottom: 10px; }
-  #draftModal .df-list { display: flex; gap: 6px; justify-content: center; }
-  #draftModal .df-slot { flex: 1 1 0; max-width: 126px; display: flex; flex-direction: column; align-items: stretch; }
-  #draftModal .df-card { box-sizing: border-box; width: 100%; height: 140px;
-    border: 3px solid var(--rc, #a9b4bf); background: #fffaf0; padding: 3px 5px; cursor: pointer;
+    padding: calc(12px * var(--ui-s)) calc(10px * var(--ui-s)); text-align: center; }
+  /* 卡牌内部所有固定尺寸随 --ui-s 等比放大：避免放大档位下文字撑破卡片 */
+  #draftModal .df-hd { font-size: calc(16px * var(--ui-s)); font-weight: bold; color: #b4492a; margin-bottom: calc(3px * var(--ui-s)); }
+  #draftModal .df-sub { font-size: calc(10px * var(--ui-s)); color: #9a8874; margin-bottom: calc(10px * var(--ui-s)); }
+  #draftModal .df-list { display: flex; gap: calc(6px * var(--ui-s)); justify-content: center; }
+  #draftModal .df-slot { flex: 1 1 0; max-width: calc(126px * var(--ui-s)); display: flex; flex-direction: column; align-items: stretch; }
+  #draftModal .df-card { box-sizing: border-box; width: 100%; height: calc(140px * var(--ui-s));
+    border: calc(3px * var(--ui-s)) solid var(--rc, #a9b4bf); background: #fffaf0; padding: calc(3px * var(--ui-s)) calc(5px * var(--ui-s)); cursor: pointer;
     position: relative; }
   #draftModal .df-card:hover { background: #f7edd4; }
-  #draftModal .df-nm { font-size: 11px; font-weight: bold; color: #3a3226; margin: 12px 0 3px; }
-  #draftModal .df-ds { font-size: 10px; color: #6b5c4a; line-height: 1.45; min-height: 29px; }
-  #draftModal .df-gain { font-size: 11px; color: #b4492a; font-weight: bold; margin: 4px 0; }
-  #draftModal .df-cost { font-size: 10px; color: #8a3b3b; border-top: 1px dashed #d8cbb8; padding-top: 3px; line-height: 1.6; }
+  #draftModal .df-nm { font-size: calc(11px * var(--ui-s)); font-weight: bold; color: #3a3226; margin: calc(12px * var(--ui-s)) 0 calc(3px * var(--ui-s)); }
+  #draftModal .df-ds { font-size: calc(10px * var(--ui-s)); color: #6b5c4a; line-height: 1.45; min-height: calc(29px * var(--ui-s)); }
+  #draftModal .df-gain { font-size: calc(11px * var(--ui-s)); color: #b4492a; font-weight: bold; margin: calc(4px * var(--ui-s)) 0; }
+  #draftModal .df-cost { font-size: calc(10px * var(--ui-s)); color: #8a3b3b; border-top: 1px dashed #d8cbb8; padding-top: calc(3px * var(--ui-s)); line-height: 1.6; }
   #draftModal .df-when { color: #6b5c4a; }
   #draftModal .df-num { font-weight: bold; }
-  #draftModal .df-grp { position: absolute; top: 3px; left: 5px; font-size: 9px; font-weight: bold;
+  #draftModal .df-grp { position: absolute; top: calc(3px * var(--ui-s)); left: calc(5px * var(--ui-s)); font-size: calc(9px * var(--ui-s)); font-weight: bold;
     color: var(--gc, #c62828); line-height: 1; }
   #draftModal .df-reroll { display: flex; align-items: center; justify-content: center;
-    margin: 7px auto 0; padding: 0; width: 30px; height: 22px;
-    background: #f4ead6; border: 2px solid #b9a68f; color: #8a6e4f; cursor: pointer;
+    margin: calc(7px * var(--ui-s)) auto 0; padding: 0; width: calc(30px * var(--ui-s)); height: calc(22px * var(--ui-s));
+    background: #f4ead6; border: calc(2px * var(--ui-s)) solid #b9a68f; color: #8a6e4f; cursor: pointer;
     box-shadow: 2px 2px 0 rgba(90,70,54,.25); }
-  #draftModal .df-reroll svg { display: block; }
+  #draftModal .df-reroll svg { display: block; width: calc(16px * var(--ui-s)); height: calc(16px * var(--ui-s)); }
   #draftModal .df-reroll:hover { background: #e8d8b8; color: #5b4126; }
   #draftModal .df-reroll:active { box-shadow: none; transform: translate(2px,2px); }
   #draftModal .df-reroll.used { background: #ece5d9; border-color: #d2c8b8; color: #bcb0a0;
@@ -577,6 +607,19 @@
   <div class="tr-box">
     <div class="tr-head"><span class="t">宝物</span><button id="trClose" title="关闭">×</button></div>
     <div id="trBody"></div>
+  </div>
+</div>
+
+<!-- 设置：画面大小四档 + 每回合移除防御塔开关 -->
+<div id="settingModal">
+  <div class="st-box">
+    <div class="st-head"><span class="t">设置</span><button id="stClose" title="关闭">×</button></div>
+    <div class="st-sec">画面大小</div>
+    <div class="st-scales" id="stScales">
+      <button data-scale="auto">自适应</button><button data-scale="mid">中</button><button data-scale="large">大</button><button data-scale="raw">原始</button>
+    </div>
+    <div class="st-sec">每回合移除防御塔</div>
+    <button class="st-toggle" id="stClearTowers"><span class="st-tgl-lab">开启</span></button>
   </div>
 </div>
 
@@ -713,6 +756,7 @@
   <button id="summonBtn" title="召唤物属性"><span class="summon-ico"><i></i><i></i><i></i></span></button>
   <button id="cardBtn" title="手牌"><span class="card-ico"><i></i><i></i></span></button>
   <button id="treasureBtn" title="宝物"><span class="treasure-ico"><i class="tb-body"></i><i class="tb-lid"></i><i class="tb-lock"></i></span><span class="tb-badge" id="treasureBadge"></span></button>
+  <button id="settingBtn" title="设置"><span class="gear-ico"><svg viewBox="0 0 24 24" fill="#6b5c4a" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94L14.4 2.81c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41L9.25 5.35c-.59.24-1.13.57-1.62.94L5.24 5.33c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.07.47.12.61l2.03 1.58c-.04.3-.06.62-.06.94s.02.64.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .43-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.49-.12-.61l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg></span></button>
 <!-- 防御塔操作气泡 -->
 <div id="bubble"></div>
 </div><!-- /leftcol -->
@@ -749,7 +793,7 @@ window.addEventListener('error', function (e) {
 // 不跳号：未打版的改动不计数，跨天也只从上次已打版本顺接下一号；仅 B/A 进位时 C 归 1。
 // 打版只改下面 VERSION 这一行；页面标题、地图右下角、面板版本全部由它自动同步，
 // 顶部 <title> 故意不写版本号，避免两处硬编码在不同设备上改漏。
-var VERSION = 'v3.5.1';
+var VERSION = 'v3.6.0';
 // 上次打版日期（本地日期 YYYY-MM-DD）：记录打版时间，打版时一并更新。
 var LAST_BUILD_DATE = '2026-12-15';
 // 打版助手：在控制台调用 bumpVersion('patch') / ('minor') / ('major')，
@@ -1038,6 +1082,8 @@ function treasureNeed(g, level) {
 }
 function treasureGoalTick(e) {
   if (!treasure || over) return;
+  // 移动距离仅「开战中」计入：植物散步、龙/植物归位都在 running=false 时进行，不计入远行罗盘
+  if (e.ev === 'move' && !running) return;
   var changed = false;
   for (var i = 0; i < treasure.carried.length; i++) {
     var it = treasure.carried[i], g = treasureGoal(it.goalId);
@@ -1701,7 +1747,16 @@ function $(id) { return document.getElementById(id); }
 // resize 与首次布局自动按注册顺序调用（被依赖者先注册）。
 var placers = [];
 function registerPlacer(fn) { if (placers.indexOf(fn) < 0) placers.push(fn); }
-function layoutAll() { for (var i = 0; i < placers.length; i++) placers[i](); }
+function layoutAll() {
+  // 自适应档随窗口尺寸重算缩放（applyScale 内部再调 layoutAll，用标志避免无限递归）
+  if (typeof uiSettings !== 'undefined' && uiSettings.scale === 'auto' && !_scaleRecursing) {
+    _scaleRecursing = true;
+    document.documentElement.style.setProperty('--ui-s', uiScaleValue());
+    _scaleRecursing = false;
+  }
+  for (var i = 0; i < placers.length; i++) placers[i]();
+}
+var _scaleRecursing = false;
 window.addEventListener('resize', layoutAll);
 
 // 怪物/特效浮层：与主画布同分辨率，覆盖在地图之上（z-index 高于两个控制按钮）
@@ -2056,7 +2111,7 @@ var DRAGON_SPRITES = {};
 var SPIRIT_DEFS = [
   { el: 'water', c: 2, r: 4 }, { el: 'fire', c: 6, r: 4 }, { el: 'grass', c: 9, r: 4 }
 ];
-var SPIRIT_RANGE = 3, SPIRIT_SPEED = 3, SPIRIT_DMG = 60;   // 射程3格(原4格改小1格) / 移速3格每秒(原1.5翻倍) / 伤害60(原30翻倍)
+var SPIRIT_RANGE = 3, SPIRIT_SPEED = 1.5, SPIRIT_DMG = 60;   // 射程3格(原4格改小1格) / 移速1.5格每秒(原3降半) / 伤害60(原30翻倍)
 var spirits = [], spiritOcc = [];
 function rebuildSpiritOcc() {
   spiritOcc = new Array(COLS * ROWS).fill(null);
@@ -2238,7 +2293,7 @@ function drawSpirits() {
 // 与元素龙完全独立：植物不占 spiritOcc、不阻路、不参与寻路（移动无碰撞、攻击可重叠）。
 // 待机/归位统一回到 r13 的 c6/c7 附近小范围散步（原 r16 上移3行）；不要求一株一格，重叠可接受。
 var PLANT_DMG = 15, PLANT_RATE = 2;                       // 伤害15 / 攻速2次每秒
-var PLANT_SPEED = MON_DEF.fast.speed * 1.5;               // 追怪移速=快怪×1.5=4.5格/秒
+var PLANT_SPEED = MON_DEF.fast.speed * 0.75;              // 追怪移速=快怪×0.75=2.25格/秒(原×1.5降半)
 var PLANT_RANGE = 1, PLANT_BASE_CAP = 5;                  // 索敌1格 / 基础上限5
 var PLANT_GATHER_COLS = [6, 7], PLANT_GATHER_ROW = ROWS - 4; // 集合点：底6/7格上移3行（r13）
 var PLANT_WANDER_C = 1.6, PLANT_WANDER_R = 0.8;           // 散步范围：横向±1.6格 / 纵向±0.8格
@@ -3123,6 +3178,44 @@ function attack(dt) {
   }
 }
 
+// ===== 设置：画面大小四档 + 每回合移除防御塔（默认开，与既有逻辑一致），localStorage 记忆 =====
+// 定义在全局域：update() 需调用 clearTowersEachWave()，故不能放进下方 UI 的 IIFE 闭包
+var SET_KEY = 'yuan3_settings_v1';
+var SET_SCALES = { auto: 1.35, mid: 1.4, large: 1.7, raw: 1 };   // auto 为初始占位，真实值按视口高度算
+var uiSettings = { scale: 'raw', clearTowers: true };
+function loadSettings() {
+  try {
+    var o = JSON.parse(localStorage.getItem(SET_KEY) || 'null');
+    if (o && typeof o === 'object') {
+      if (o.scale && SET_SCALES[o.scale] != null) uiSettings.scale = o.scale;
+      if (typeof o.clearTowers === 'boolean') uiSettings.clearTowers = o.clearTowers;
+    }
+  } catch (e) {}
+}
+function saveSettings() {
+  try { localStorage.setItem(SET_KEY, JSON.stringify(uiSettings)); } catch (e) {}
+}
+function clearTowersEachWave() { return uiSettings.clearTowers !== false; }
+function uiScaleValue() {
+  // 左栏宽度恒受 92vw 限制，字号也须同步受此封顶：窄屏硬选大档时，
+  // 否则卡片宽度被 92vw 压缩、文字却按大号放大而换行撑破固定高度容器
+  var byW = (window.innerWidth * 0.92) / 330;
+  var want;
+  if (uiSettings.scale === 'auto') {
+    // 按视口高度自适应：地图高度 = 330*s*17/12，尽量占满可用高度，夹取 1.05~2.6
+    var byH = (window.innerHeight - 56) / (330 * 17 / 12);
+    want = Math.max(1.05, Math.min(2.6, byH, byW));
+  } else {
+    want = SET_SCALES[uiSettings.scale] || 1;
+  }
+  if (byW < want) want = Math.max(1, byW);   // 窄屏封顶，与左栏 92vw 上限保持一致
+  return want;
+}
+function applyScale() {
+  document.documentElement.style.setProperty('--ui-s', uiScaleValue());
+  layoutAll();
+}
+
 function update(dt) {
   if (over) return;
   flushFieldIfDirty();               // 帧首合并重算流场（建塔/拆塔/后撤/跨格共用一次）
@@ -3141,10 +3234,13 @@ function update(dt) {
   } else if (running && !queue.length && !monsters.length) {
     running = false;
     // 每回合结束清空全部防御塔（含气泡/选中态），下一回合需重新布置；元素使为召唤物不清除
-    towers = [];
-    for (var ti = 0; ti < towerMap.length; ti++) towerMap[ti] = null;
-    hideBubble();
-    rebuildField();
+    // 「每回合移除防御塔」设置关闭时保留塔与气泡、不重建流场（塔未变化）
+    if (clearTowersEachWave()) {
+      towers = [];
+      for (var ti = 0; ti < towerMap.length; ti++) towerMap[ti] = null;
+      hideBubble();
+      rebuildField();
+    }
     returnSpirits();   // 每回合结束：三个元素使标记归位，之后用移动跑回（原位占用已清空）
     returnPlants();    // 每回合结束：植物归位到最下两行待机格（无怪时走回，不瞬移）
     if (hiddenRunning) {
@@ -4188,6 +4284,44 @@ $('treasureModal').addEventListener('pointerdown', function (e) {
 treasureUI = { open: openTreasureModal, close: closeTreasureModal,
   render: renderTreasureBody, toggle: toggleTreasureModal, pick: treasurePickGround };
 
+// ===== 设置 UI（状态与纯逻辑定义在主脚本全局域，见 update 之前）=====
+function renderSettings() {
+  Array.prototype.forEach.call($('stScales').querySelectorAll('[data-scale]'), function (b) {
+    b.classList.toggle('on', b.getAttribute('data-scale') === uiSettings.scale);
+  });
+  var t = $('stClearTowers');
+  t.classList.toggle('on', clearTowersEachWave());
+  t.querySelector('.st-tgl-lab').textContent = clearTowersEachWave() ? '开启' : '关闭';
+}
+function placeSettingModal() {
+  var sm = $('settingModal');
+  if (sm.style.display === 'none') return;
+  var hb = $('helpBtn');
+  sm.style.left = Math.max(4, (parseInt(hb.style.left, 10) || 6) - 2) + 'px';
+  sm.style.top = Math.max(2, (parseInt(hb.style.top, 10) || 0) - sm.offsetHeight - 6) + 'px';
+}
+function openSettingModal() { renderSettings(); $('settingModal').style.display = 'block'; placeSettingModal(); }
+function closeSettingModal() { $('settingModal').style.display = 'none'; }
+function toggleSettingModal() {
+  if ($('settingModal').style.display === 'block') { closeSettingModal(); return; }
+  closeOtherPopups('setting'); openSettingModal();
+}
+$('settingBtn').onclick = toggleSettingModal;
+$('stClose').onclick = closeSettingModal;
+$('settingModal').addEventListener('pointerdown', function (e) {
+  if (e.target === $('settingModal')) closeSettingModal();
+});
+$('stScales').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-scale]');
+  if (!b) return;
+  uiSettings.scale = b.getAttribute('data-scale');
+  saveSettings(); applyScale(); renderSettings();
+});
+$('stClearTowers').onclick = function () {
+  uiSettings.clearTowers = !clearTowersEachWave();
+  saveSettings(); renderSettings();
+};
+
 cardUI = {
   showDraft: function () { renderDraft(); $('draftModal').style.display = 'flex'; },
   hideDraft: function () { $('draftModal').style.display = 'none'; },
@@ -4204,6 +4338,7 @@ function closeOtherPopups(except) {
   if (except !== 'card' && $('cardModal').style.display === 'block') $('cardModal').style.display = 'none';
   if (except !== 'summon' && $('summonModal').style.display === 'block') closeSummonModal();
   if (except !== 'treasure' && $('treasureModal').style.display === 'block') closeTreasureModal();
+  if (except !== 'setting' && $('settingModal').style.display === 'block') closeSettingModal();
 }
 function placeHelpBtn() {
   var cv = $('map').getBoundingClientRect();
@@ -4220,6 +4355,9 @@ function placeHelpBtn() {
   $('cardBtn').style.top = $('summonBtn').style.top;
   $('treasureBtn').style.left = (parseInt($('cardBtn').style.left, 10) + 30) + 'px';
   $('treasureBtn').style.top = $('cardBtn').style.top;
+  // 设置入口固定在图标行最右侧（场景右边缘内收 6px），随缩放自动适配
+  $('settingBtn').style.left = Math.round(cv.left - lc.left + cv.width - 24 - 6) + 'px';
+  $('settingBtn').style.top = $('treasureBtn').style.top;
 }
 function placeStartBtn() {
   var cv = $('map').getBoundingClientRect();
@@ -4250,6 +4388,7 @@ registerPlacer(placeStatModal);
 registerPlacer(placeCardModal);
 registerPlacer(placeSummonModal);
 registerPlacer(placeTreasureModal);
+registerPlacer(placeSettingModal);
 // 首次进入不再自动弹引导（避免分享链接首次访问被引导层遮挡、观感像进不去游戏）；
 // 引导仍可通过左下角 ? 按钮随时打开，closeGuide 仍记录已看过。
 var guideSeen = false;
@@ -4329,7 +4468,8 @@ initTowerButtons();
 // 全局定位器注册（闭包内的四个已在闭包内注册）；首次布局统一走 layoutAll
 registerPlacer(placeFxLayer);
 registerPlacer(placeBubble);
-layoutAll();
+loadSettings();        // 恢复画面大小与清塔开关（须在首次布局前）
+applyScale();          // 应用缩放并首次布局（内部调用 layoutAll）
 reset();
 requestAnimationFrame(loop);
 </script>
